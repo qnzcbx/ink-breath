@@ -2,6 +2,14 @@
 
 可嵌入网页的动态水墨场景组件。核心引擎使用 TypeScript 和 Canvas / WebGL，支持书法文字、山水、竹、鱼、荷与雨等意象；提供独立 Core API 和 Vue 3 包装。渲染器可自动回退到 Canvas，主题、质量、交互和动画状态由宿主控制。
 
+![墨息原生 Demo · 鱼戏莲叶](./screenshots/demo-light.png)
+
+## 实际接入
+
+墨息作为拾音搜索页的互动背景，下面是暗色模式的实际效果。
+
+![墨息接入拾音 · 暗色模式](./screenshots/music-app-dark.png)
+
 ## 快速运行
 
 需要 Node.js 22.12+、pnpm 10.11.0 和 Python 3（运行验证脚本时）。在 Git Bash 或 PowerShell 中：

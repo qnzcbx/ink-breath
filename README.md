@@ -1,29 +1,20 @@
 # Ink Breath · 墨息
 
-可嵌入网页的动态水墨场景组件。核心引擎使用 TypeScript 和 Canvas / WebGL，支持书法文字、山水、竹、鱼、荷与雨等意象；提供独立 Core API 和 Vue 3 包装。渲染器可自动回退到 Canvas，主题、质量、交互和动画状态由宿主控制。
+墨息是一个可嵌入网页的互动水墨场景。写下几个字，让书法落在山水、竹影或荷塘里。墨迹会自然洇开，也可以随指针移动而散开。
+
+项目提供框架无关的 TypeScript 引擎和 Vue 3 组件，支持明暗主题。渲染模式设为 `auto` 时，WebGL 不可用会回退到 Canvas。
 
 ![墨息原生 Demo · 鱼戏莲叶](./screenshots/demo-light.png)
 
 ## 实际接入
 
-墨息作为拾音搜索页的互动背景，下面是暗色模式的实际效果。
+墨息用在拾音的音乐搜索页里。搜索框和文字由拾音提供，墨息负责背后的水墨场景。
 
 ![墨息接入拾音 · 暗色模式](./screenshots/music-app-dark.png)
 
-## 快速运行
+## 安装与 Vue 接入
 
-需要 Node.js 22.12+、pnpm 10.11.0 和 Python 3（运行验证脚本时）。在 Git Bash 或 PowerShell 中：
-
-```bash
-pnpm install --frozen-lockfile
-pnpm dev
-```
-
-按终端输出的本地地址，访问 `/examples/vanilla/` 打开原生演示。
-
-## Vue 接入
-
-项目通过本地 tgz 交付时，安装对应版本的包，并由宿主提供 Vue 3.5+：
+从 [GitHub Releases](https://github.com/qnzcbx/ink-breath/releases) 的 **Assets** 下载 `ink-breath-0.2.1.tgz`，放到你的项目根目录，再运行下面的命令。Vue 组件需要由宿主提供 Vue 3.5+。
 
 ```bash
 pnpm add ./ink-breath-0.2.1.tgz
@@ -31,76 +22,93 @@ pnpm add ./ink-breath-0.2.1.tgz
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'vue';
-import { InkScene, type InkSceneHandle } from 'ink-breath/vue';
+import { InkScene } from 'ink-breath/vue';
 import 'ink-breath/vue.css';
-
-const scene = ref<InkSceneHandle>();
-const text = ref('山水有清音');
 </script>
 
 <template>
   <div class="scene-container">
-    <InkScene ref="scene" :text="text" motif="lotus-fish" theme="light" />
+    <InkScene text="鱼戏莲叶" motif="lotus-fish" theme="light" interactive />
   </div>
 </template>
 
 <style scoped>
-.scene-container { position: relative; width: 100%; height: 480px; }
+.scene-container {
+  position: relative;
+  width: 100%;
+  height: 480px;
+}
 </style>
 ```
 
-宿主需要为容器提供有效宽高。`InkScene` 的主要属性：
+容器需要有实际宽高。开启 `interactive` 后，移动指针就能与水墨互动。只需要背景动画时可以省略它。
 
-| 属性 | 取值 / 默认值 |
+更多用法见 [Vue 消费端示例](./examples/vue-consumer/src/App.vue)。
+
+## 本地运行 Demo
+
+克隆仓库后，在根目录使用 Node.js 22.12+ 和 pnpm 10.11.0。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开终端显示的本地地址，再访问 `/examples/vanilla/`。可以试写文字、切换明暗主题，或移动指针看墨迹消散。
+
+## API
+
+### Vue 组件
+
+| 属性 | 行为与默认值 |
 | --- | --- |
-| `text` | 文字，默认空字符串 |
-| `motif` | `auto`、`none`、`mountain`、`bamboo`、`fish`、`lotus`、`rain`、`lotus-fish`；默认 `auto` |
-| `theme` | `light` / `dark`，默认 `light` |
-| `renderer` | `auto` / `webgl` / `canvas`，默认 `auto` |
-| `quality` | `auto` / `low` / `medium` / `high`，默认 `auto` |
-| `textLayout` | `original` / `top`，默认 `original` |
+| `text` | 要显示的文字，默认空字符串 |
+| `motif` | `auto`、`none`、`mountain`、`bamboo`、`fish`、`lotus`、`rain`、`lotus-fish`，默认 `auto` |
+| `theme` | `light` 或 `dark`，默认 `light` |
+| `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
+| `quality` | `auto`、`low`、`medium` 或 `high`，默认 `auto` |
+| `textLayout` | `original` 或 `top`，默认 `original` |
 | `interactive` | 是否响应指针，默认 `false` |
 | `autoInk` | 是否自动落墨，默认 `true` |
 | `active` | 是否运行动画，默认 `true` |
 
-组件提供 `ready`、`status`、`error` 事件，ref 提供 `clear()` 和 `dropInk(x?, y?)`。组件卸载时释放引擎；在 KeepAlive 中失活时暂停、重新激活时恢复。`renderer`、`quality` 或 `interactive` 改变会重建引擎。
+组件会触发 `ready`、`status` 和 `error` 事件。可通过 `InkSceneHandle` 类型的模板 ref 调用 `clear()` 和 `dropInk(x?, y?)`。
 
-完整示例位于 [examples/vue-consumer](examples/vue-consumer/src/App.vue)。该示例安装 `artifacts/` 下的本地包；先执行 `pnpm build` 和 `pnpm verify:package` 生成并安装包，再进入示例目录执行 `pnpm dev`。
+组件卸载时会释放引擎，`KeepAlive` 失活时暂停、激活时恢复。更改 `renderer`、`quality` 或 `interactive` 会重建引擎。
 
-## 框架无关 Core
+### 框架无关 Core
+
+Core 不依赖 Vue。下面的例子假设页面上已有一个带宽高的 `#ink-stage` 容器。
 
 ```ts
 import { InkEngine } from 'ink-breath';
 
 const host = document.querySelector<HTMLElement>('#ink-stage')!;
 const ink = new InkEngine({ container: host, renderer: 'auto', theme: 'light' });
+
 ink.setText('山水有清音');
 ink.setMotif('mountain');
-// 页面或组件销毁时：
+
+// 页面或组件销毁时调用。
 ink.destroy();
 ```
 
-`InkEngine` 还提供 `setTheme`、`configure`、`resize`、`dropInk`、`clear`、`pause`、`resume` 和只读 `stats`。Core 入口不要求 Vue；Vue 入口需要同时导入 `ink-breath/vue.css`。浏览器需要支持 Canvas、ResizeObserver 等 DOM API；显式指定 `webgl` 时，WebGL 初始化失败会抛错，`auto` 则回退 Canvas。字体不可用时使用后备字体。
+引擎还提供 `setTheme`、`configure`、`resize`、`dropInk`、`clear`、`pause`、`resume` 和只读的 `stats`。浏览器需要支持 Canvas、ResizeObserver 等 DOM API。显式指定 `webgl` 时，初始化失败会抛错。字体不可用时会使用后备字体。
 
-## 目录与验证
+## 开发与验证
 
-- `src/core/`：场景、渲染器、书法和意象引擎。
-- `src/vue/`：Vue 组件及公开类型。
-- `examples/vanilla/`：原生演示入口。
-- `examples/vue-consumer/`：通过安装包接入的 Vue 示例。
-- `scripts/`：浏览器、文本布局、Vue 和打包验证工具。
-- `artifacts/`：可交付的本地包。
-- `notes/`：阶段报告和验证资料；`tasks/`：任务与只读参考素材。
+以下命令用于维护项目，普通接入不需要运行。浏览器验证脚本需要 Python 3、Playwright 和可用的 Chromium。
 
 ```bash
 pnpm build
-pnpm test                # 原生浏览器验证
-pnpm test:vue            # Vue 组件验证
-pnpm test:text           # 文本布局验证
-pnpm verify:package      # 打包、安装并构建消费端
+pnpm test            # 原生浏览器验证
+pnpm test:vue        # Vue 组件验证
+pnpm test:text       # 文本布局验证
+pnpm verify:package  # 打包、安装并构建 Vue 消费端
 ```
 
-浏览器验证脚本依赖本机 Python 的 Playwright 及可用的 Chromium；运行前请按本机环境安装。`verify:package` 会更新 `artifacts/` 中的包、示例消费端的本地包依赖及 `test-results/package-verification/` 验证输出；历史截图和资料位于 `notes/verification/`。
+从源码验证 Vue 消费端时，先在仓库根目录运行 `pnpm build` 和 `pnpm verify:package`。如需手动查看示例，再进入 `examples/vue-consumer/` 运行 `pnpm dev`。
 
-`musicdl-lab/web` 当前通过 `vendor/ink-breath-0.2.1.tgz` 引用此包，首页使用 `ink-breath/vue` 和 `ink-breath/vue.css`。本项目重新构建不会自动更新该副本；需要升级时应明确替换包并在消费项目验证。
+## 许可证
+
+本项目代码采用 [MIT License](./LICENSE)。

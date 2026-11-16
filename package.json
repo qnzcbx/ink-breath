@@ -1,0 +1,26 @@
+{
+  "name": "ink-breath",
+  "version": "0.2.1",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "types": "./dist/types/main.d.ts",
+  "exports": {
+    ".": { "types": "./dist/types/main.d.ts", "import": "./dist/index.js" },
+    "./vue": { "types": "./dist/types/vue/index.d.ts", "import": "./dist/vue.js" },
+    "./vue.css": "./dist/vue.css"
+  },
+  "sideEffects": ["**/*.css"],
+  "peerDependencies": { "vue": "^3.5.0" },
+  "peerDependenciesMeta": { "vue": { "optional": true } },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build --mode library && vue-tsc -p tsconfig.lib.json && vite build",
+    "test": "python scripts/verify.py",
+    "test:text": "python scripts/verify-text-layout.py",
+    "verify:package": "python scripts/verify-package.py",
+    "test:vue": "python scripts/verify-vue.py"
+  },
+  "devDependencies": { "typescript": "~5.9.3", "vite": "^7.2.2", "@vitejs/plugin-vue": "^6.0.0", "vue": "^3.5.0", "vue-tsc": "^3.1.0" },
+  "packageManager": "pnpm@10.11.0"
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+demo-dist/
+examples/*/node_modules/
+examples/*/dist/
+
+__pycache__/
+*.py[cod]
+test-results/
+artifacts/
+tasks/
+notes/

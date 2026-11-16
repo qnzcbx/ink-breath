@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+    <meta name="theme-color" content="#f8f6f1" />
+    <title>墨息 · Ink & Stillness — 荷影含芳</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Zhi+Mang+Xing&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-theme="light">
+    <div id="stage">
+      <div class="paper-grain" aria-hidden="true"></div>
+      <div class="app">
+        <header class="header">
+          <div class="brand" aria-label="墨息 · Ink and Stillness">
+            <div class="seal">墨</div>
+            <div>
+              <div class="brand-chinese">墨 息</div>
+              <div class="brand-en">INK & STILLNESS</div>
+            </div>
+          </div>
+          <div class="header-right">
+            <div class="issue">
+              INTERACTIVE INK STUDY <span style="color: var(--red); opacity: 0.7">
+            </div>
+            <button class="tool-btn" id="themeBtn" aria-label="切换昼夜主题" title="昼夜切换">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 16.1A8.2 8.2 0 0 1 7.9 4 8.3 8.3 0 1 0 20 16.1Z" />
+              </svg>
+            </button>
+            <button
+              class="tool-btn"
+              id="settingsBtn"
+              aria-label="开启墨息控制"
+              title="实验设置"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round">
+                <path d="M3 7h18M3 17h18" />
+                <circle cx="8" cy="7" r="3" fill="var(--panel)" />
+                <circle cx="16" cy="17" r="3" fill="var(--panel)" />
+              </svg>
+            </button>
+          </div>
+        </header>
+        <main class="hero">
+          <div class="eyebrow fade-in">
+            THE ART OF QUIET <span class="tiny-diamond"></span> 一 期 一 会
+          </div>
+          <h1 class="fade-in" id="greeting">夜深了，早点休息。</h1>
+          <div class="searchbox fade-in" id="searchbox">
+            <span class="input-mark" aria-hidden="true">〃</span>
+            <input
+              id="phrase"
+              maxlength="28"
+              aria-label="输入文字生成水墨书法"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="写点什么吧"
+            />
+            <button class="submit" id="submitBtn" aria-label="让文字成为水墨" title="落墨成字">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h15m-6-6 6 6-6 6" />
+              </svg>
+            </button>
+          </div>
+          <div class="examples fade-in">
+            <span class="examples-label">试写</span>
+            <button class="example" data-phrase="山有清风">山有清风</button>
+            <button class="example" data-phrase="竹影入窗">竹影入窗</button>
+            <button class="example" data-phrase="鱼游浅底">鱼游浅底</button>
+            <button class="example" data-phrase="荷叶听雨">荷叶听雨</button>
+            <button class="example" data-phrase="鱼戏莲叶">鱼戏莲叶</button>
+          </div>
+        </main>
+        <footer class="bottom">
+          <div class="bottom-left">
+            <div class="bottom-meta">Ink breath.</div>
+          </div>
+          <div class="bottom-right">
+            <button class="footer-btn" id="clearBtn" title="清水洗墨">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path
+                  d="M4 7h16M7 7l1 13h8l1-13M9 7V4h6v3"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              净水
+            </button>
+          </div>
+        </footer>
+        <section class="settings" id="settings" aria-label="水墨实验控制台">
+          <div class="settings-top">
+            <div class="settings-title">一池墨色</div>
+            <div class="settings-sub">THE INK LAB</div>
+          </div>
+          <div class="set-item">
+            <div class="set-heading">
+              <span>落墨浓度</span><span class="set-value" id="densityVal">64%</span>
+            </div>
+            <input type="range" min="20" max="100" value="64" id="density" aria-label="落墨浓度" />
+          </div>
+          <div class="set-item">
+            <div class="set-heading">
+              <span>水流灵动</span><span class="set-value" id="flowVal">55%</span>
+            </div>
+            <input type="range" min="0" max="100" value="55" id="flow" aria-label="水流灵动" />
+          </div>
+          <div class="sep"></div>
+          <div class="setting-row">
+            自动落墨
+            <button class="toggle" id="autoToggle" aria-label="自动落墨" aria-pressed="true" />
+          </div>
+          <div class="setting-row">
+            意象生成
+            <button class="toggle" id="motifToggle" aria-label="意象生成" aria-pressed="true" />
+          </div>
+          <div class="setting-row">
+            纵向书法
+            <button class="toggle" id="verticalToggle" aria-label="纵向书法" aria-pressed="true" />
+          </div>
+          <div class="settings-actions">
+            <button class="action-btn" id="inkBtn">滴入一滴墨</button>
+            <button class="action-btn" id="replayBtn">重现墨字</button>
+          </div>
+          <div class="set-note">
+            在空白处轻点，会落下一滴墨。划过水面，墨丝会随水流舒散；划过文字，可以将它慢慢拂去。
+          </div>
+          <div class="demo-controls">
+            <label>
+              渲染
+              <select id="renderer">
+                <option>auto</option>
+                <option>webgl</option>
+                <option>canvas</option>
+              </select>
+            </label>
+            <label>
+              质量
+              <select id="quality">
+                <option>auto</option>
+                <option>low</option>
+                <option>medium</option>
+                <option>high</option>
+              </select>
+            </label>
+            <label>
+              意象
+              <select id="motif">
+                <option>auto</option>
+                <option>none</option>
+                <option>mountain</option>
+                <option>bamboo</option>
+                <option>fish</option>
+                <option>lotus</option>
+                <option>rain</option>
+                <option>lotus-fish</option>
+              </select>
+            </label>
+            <label>
+              容器
+              <select id="size">
+                <option value="full">全屏</option>
+                <option value="small">768 × 560</option>
+                <option value="mobile">400 × 800</option>
+              </select>
+            </label>
+          </div>
+        </section>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+      <div class="fallback-message" id="fallbackMessage">已切换至轻量水墨模式</div>
+    </div>
+    <script type="module" src="/examples/vanilla/main.ts"></script>
+  </body>
+</html>

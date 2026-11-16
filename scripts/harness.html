@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<script type="module">
+// 仅验收夹具暴露实例，正式核心和 Demo 不注册 window 单例。
+import { InkEngine } from '/src/main.ts';
+window.Engine = InkEngine;
+window.ready = true;
+</script></body></html>

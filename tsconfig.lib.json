@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false, "declaration": true, "emitDeclarationOnly": true,
+    "rootDir": "src", "outDir": "dist/types"
+  },
+  "include": ["src/main.ts", "src/core/**/*.ts", "src/vue/**/*.ts", "src/vue/**/*.vue"]
+}

@@ -3,6 +3,11 @@ export type Renderer = 'auto' | 'webgl' | 'canvas';
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 export type TextLayout = 'original' | 'top';
 export type Motif = 'auto' | 'none' | 'mountain' | 'bamboo' | 'fish' | 'lotus' | 'rain' | 'lotus-fish';
+/** 按优先级指定字体 family，未命中时继续使用现有回退。 */
+export interface InkFonts {
+  chinese?: readonly string[];
+  latin?: readonly string[];
+}
 export interface InkEngineOptions {
   container: HTMLElement;
   theme?: Theme;
@@ -11,6 +16,7 @@ export interface InkEngineOptions {
   interactive?: boolean;
   autoInk?: boolean;
   textLayout?: TextLayout;
+  fonts?: InkFonts;
 }
 export interface EngineState {
   dark: boolean; auto: boolean; motif: boolean; vertical: boolean;

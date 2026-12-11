@@ -8,7 +8,7 @@
     "build": "vue-tsc --noEmit && vite build"
   },
   "dependencies": {
-    "ink-breath": "file:../../artifacts/ink-breath-0.2.1.tgz",
+    "ink-breath": "file:../../artifacts/ink-breath-0.2.2.tgz",
     "vue": "^3.5.0"
   },
   "devDependencies": {

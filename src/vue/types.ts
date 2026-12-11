@@ -1,4 +1,4 @@
-import type { Theme, Motif, Renderer, Quality, TextLayout } from '../main';
+import type { InkFonts, Theme, Motif, Renderer, Quality, TextLayout } from '../main';
 export interface InkSceneProps {
   text?: string;
   motif?: Motif;
@@ -9,6 +9,7 @@ export interface InkSceneProps {
   autoInk?: boolean;
   active?: boolean;
   textLayout?: TextLayout;
+  fonts?: InkFonts;
 }
 export interface InkSceneHandle {
   clear(): void;

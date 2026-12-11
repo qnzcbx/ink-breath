@@ -1,4 +1,4 @@
-import type { EngineState, InkEngineOptions, InkRenderer, Motif, Theme, InkConfiguration, InkStats } from './types';
+import type { EngineState, InkEngineOptions, InkFonts, InkRenderer, Motif, Theme, InkConfiguration, InkStats } from './types';
 import { clamp } from './math';
 import { resolveScene } from './SceneResolver';
 import { createCalligraphy } from './calligraphy/Calligraphy';
@@ -52,6 +52,7 @@ export class InkEngine {
   private time = 0;
   private pointer: { x: number; y: number; at: number } | null = null;
   private down: { x: number; y: number; at: number } | null = null;
+  private glyphRevision = 0;
   private calligraphy;
   private other;
   private drawFish;
@@ -92,7 +93,7 @@ export class InkEngine {
       this.root.append(canvas);
     });
     this.host.prepend(this.root);
-    this.calligraphy = createCalligraphy(this.env);
+    this.calligraphy = createCalligraphy(this.env, options.fonts);
     this.other = createOtherMotifs(this.env);
     this.drawFish = createFish(this.env);
     this.resize();
@@ -108,11 +109,26 @@ export class InkEngine {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(this.host);
     this.bindEvents(options.interactive ?? true);
-    // 迟到的字体加载不能复活已销毁实例。
-    document.fonts?.load('56px "Zhi Mang Xing"').then(() => {
-      if (!this.disposed && state.phrase) this.calligraphy.createGlyph(state.phrase);
-    }).catch(() => { /* 字体离线时保留原版楷体回退。 */ });
     this.resume();
+  }
+
+  setFonts(fonts?: InkFonts): void {
+    if (this.disposed) return;
+    this.calligraphy.setFonts(fonts);
+    this.refreshTextFont();
+  }
+  private refreshTextFont(): void {
+    const { phrase } = this.env.state;
+    const revision = ++this.glyphRevision;
+    this.calligraphy.createGlyph(phrase);
+    if (!phrase || !document.fonts) return;
+    void this.calligraphy.loadFonts(phrase).then(results => {
+      const loaded = results.some(result => result.status === 'fulfilled' && result.value.length);
+      // 字体就绪只重建当前字形纹理，保留显现时间、湖面和渲染器。
+      if (loaded && !this.disposed && revision === this.glyphRevision && phrase === this.env.state.phrase) {
+        this.calligraphy.createGlyph(phrase);
+      }
+    });
   }
 
   setText(text: string): void {
@@ -122,7 +138,7 @@ export class InkEngine {
     const s = this.env.state;
     s.phrase = [...text.trim()].slice(0, 28).join(''); s.createTime = this.time;
     s.progress = s.opacity = 0;
-    this.calligraphy.createGlyph(s.phrase);
+    this.refreshTextFont();
     const sceneChanged = this.createMotif();
     this.env.setStatus(s.phrase ? '笔墨正在凝聚' : '墨色正在呼吸');
     if (s.phrase) { this.renderer.addEventInk(.80, .50); if (sceneChanged && s.motifKind) this.renderer.addEventInk(.25, .73); }

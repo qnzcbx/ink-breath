@@ -1,6 +1,11 @@
 import type { InkRuntime } from "../types";
 // 从 ink-breath-v4.4.html 忠实提取；实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
+import { usesPortraitLotusFish } from "./PondComposition";
+
+// 以 1450 × 900 桌面画面上的荷组为基准，竖屏只缩放并平移整组。
+const reference = { width: 1450, height: 900, right: 1320, bottom: 962 };
+
 export function createPond(env: InkRuntime) {
 class InkPond {
  declare canvas: any;
@@ -232,8 +237,23 @@ class InkPond {
       if(dist<190*p.s){leaf.vel+=clamp(dx*.0035+dy*.0025,-.14,.14);if(Math.hypot(dx,dy)>7&&Math.random()<.20)this.addRing(x,y,.29)}}
     if(this.hasRain&&Math.hypot(dx,dy)>10&&Math.random()<.15)this.addRing(x,y,.20);
   }
-  pos(leaf: any){let scl=this.scale();return{x:env.W*leaf.x,y:env.H*leaf.y,s:leaf.s*scl}}
-  scale(){return clamp(Math.min(env.W/1450,env.H/900),.46,1.13)}
+  pos(leaf: InkPond['leaves'][number]) {
+    const portrait = usesPortraitLotusFish(env);
+    const position = this.point(leaf.x, leaf.y, portrait);
+    return { ...position, s: leaf.s * this.scale(portrait) };
+  }
+  scale(portrait: boolean) {
+    return portrait ? Math.min(env.W * .88 / 565, env.H * .34 / 370)
+      : clamp(Math.min(env.W / reference.width, env.H / reference.height), .46, 1.13);
+  }
+  point(x: number, y: number, portrait: boolean, offsetX = 0, offsetY = 0) {
+    if (!portrait) return { x: env.W * x + offsetX, y: env.H * y + offsetY };
+    const scale = this.scale(true);
+    return {
+      x: env.W * .99 + (reference.width * x + offsetX - reference.right) * scale,
+      y: env.H * .997 + (reference.height * y + offsetY - reference.bottom) * scale,
+    };
+  }
   addRing(x: number,y: number,alpha: number=.3){this.rings.push({x,y,age:0,life:1.6+Math.random()*.8,alpha});if(this.rings.length>55)this.rings.shift()}
   makeDrop(now: number){const l=this.leaves[(Math.random()*.2+Math.random()*.8)*this.leaves.length|0]||this.leaves[0];const p=this.pos(l);this.drops.push({leaf:l,t:0,speed:.19+Math.random()*.22,offset:(Math.random()-.5)*95,size:1.9+Math.random()*2.3,drop:false});this.nextDrop=now+780+Math.random()*1800;}
   rainFall(now: number){const x=(Math.random()<.57?.05+Math.random()*.32:.67+Math.random()*.30)*env.W;
@@ -258,8 +278,13 @@ class InkPond {
   }
   flower(c: CanvasRenderingContext2D,t: number){
     // 主花苞保留，另添一朵低位次花，形成一高一低的荷组。
-    const sc=this.scale()*.76;
-    const x=env.W*(env.W<740?.82:.875),y=env.H*(env.W<740?.76:.775),wind=Math.sin(t*.44+.7)*.025;
+    const portrait = usesPortraitLotusFish(env);
+    const narrow = !portrait && env.W < 740;
+    const sc = this.scale(portrait) * .76;
+    const anchorX = narrow ? .82 : .875, anchorY = narrow ? .76 : .775;
+    const { x, y } = this.point(anchorX, anchorY, portrait);
+    const bud = this.point(anchorX, anchorY, portrait, narrow ? -86 : -118, narrow ? 128 : 122);
+    const wind = Math.sin(t*.44+.7)*.025;
     c.save();c.translate(x,y);c.rotate(wind);c.scale(sc,sc);
     c.beginPath();c.moveTo(0,2);c.bezierCurveTo(-9,88,9,171,-12,307);
     c.strokeStyle='rgba(22,36,31,.45)';c.lineWidth=3.1;c.lineCap='round';c.stroke();
@@ -270,7 +295,7 @@ class InkPond {
 
     // 次花：略小，低位，半藏于叶后，借图四的上下呼应。
     c.save();
-    c.translate(x-(env.W<740?86:118),y+(env.W<740?128:122));
+    c.translate(bud.x, bud.y);
     c.rotate(-.18+wind*.45);c.scale(sc*.58,sc*.58);
     c.beginPath();c.moveTo(-2,16);c.bezierCurveTo(-18,62,-6,106,-22,174);
     c.strokeStyle='rgba(22,36,31,.36)';c.lineWidth=2.8;c.lineCap='round';c.stroke();

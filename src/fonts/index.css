@@ -1,0 +1,15 @@
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  src: url('./ma-shan-zheng.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Allura';
+  src: url('./allura.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}

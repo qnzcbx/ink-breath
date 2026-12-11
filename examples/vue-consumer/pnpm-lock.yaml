@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       ink-breath:
-        specifier: file:../../artifacts/ink-breath-0.2.1.tgz
-        version: file:../../artifacts/ink-breath-0.2.1.tgz(vue@3.5.45(typescript@5.9.3))
+        specifier: file:../../artifacts/ink-breath-0.2.2.tgz
+        version: file:../../artifacts/ink-breath-0.2.2.tgz(vue@3.5.45(typescript@5.9.3))
       vue:
         specifier: ^3.5.0
         version: 3.5.45(typescript@5.9.3)
@@ -446,9 +446,9 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  ink-breath@file:../../artifacts/ink-breath-0.2.1.tgz:
-    resolution: {integrity: sha512-c8xER9PpwBRy331VAnILUHhASp9HLOt4wNrjHZUJtmq+OkuMZskrskeBnjJqTGtwAPxmI6h8P75SigUk+6piUw==, tarball: file:../../artifacts/ink-breath-0.2.1.tgz}
-    version: 0.2.1
+  ink-breath@file:../../artifacts/ink-breath-0.2.2.tgz:
+    resolution: {integrity: sha512-EMLMNx1iwK6WYdmfdT5aMDsp6Z84/QZ/lqMDalFnPazDJnKWGommJk6UyOStZmsCccbAp5uD19DPxWv5D6eAZw==, tarball: file:../../artifacts/ink-breath-0.2.2.tgz}
+    version: 0.2.2
     peerDependencies:
       vue: ^3.5.0
     peerDependenciesMeta:
@@ -883,7 +883,7 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  ink-breath@file:../../artifacts/ink-breath-0.2.1.tgz(vue@3.5.45(typescript@5.9.3)):
+  ink-breath@file:../../artifacts/ink-breath-0.2.2.tgz(vue@3.5.45(typescript@5.9.3)):
     optionalDependencies:
       vue: 3.5.45(typescript@5.9.3)
 

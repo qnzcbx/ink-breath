@@ -4,7 +4,7 @@ import os, json, hashlib
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'notes/verification'
+OUT=Path(os.environ.get('INK_VERIFY_OUTPUT', ROOT/'notes/verification'))
 OUT.mkdir(exist_ok=True)
 BASE=os.environ.get('INK_TEST_URL','http://127.0.0.1:5194')
 CHROME=os.environ.get('CHROMIUM_PATH',r'C:/Users/86151/AppData/Local/ms-playwright/chromium-1243/chrome-win64/chrome.exe')
@@ -12,7 +12,8 @@ from browser_helpers import INIT, tick
 
 def page_for(browser,renderer,width=1440,height=900):
     page=context.new_page();page.set_viewport_size({'width':width,'height':height})
-    # 原页引用外部字体，网络加载不应挤占实际场景断言的时间。
+    # 原版 HTML 引用了外部字体。离线验收仅访问本地夹具与随包资源。
+    page.route('https://**/*', lambda route: route.abort())
     page.set_default_navigation_timeout(120000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -30,8 +31,8 @@ with sync_playwright() as p:
         for case,text in cases:
             for side in ['baseline','demo']:
                 page,errors=page_for(browser,renderer,400 if case=='mobile' else 1440,800 if case=='mobile' else 900)
-                path='/tasks/assets/ink-breath-v4.4.html' if side=='baseline' else '/'
-                print('open',renderer,case,side,flush=True);page.goto(BASE+path);page.wait_for_load_state('networkidle')
+                path='/tasks/assets/ink-breath-v4.4.html' if side=='baseline' else '/examples/vanilla/index.html'
+                print('open',renderer,case,side,flush=True);page.goto(BASE+path)
                 page.evaluate('document.fonts.ready')
                 if case=='dark':page.locator('#themeBtn').evaluate("el=>el.click()")
                 if text:page.locator(f'.example[data-phrase="{text}"]').evaluate("el=>el.click()")

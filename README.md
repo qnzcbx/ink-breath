@@ -14,16 +14,17 @@
 
 ## 安装与 Vue 接入
 
-从 [GitHub Releases](https://github.com/qnzcbx/ink-breath/releases) 的 **Assets** 下载 `ink-breath-0.2.1.tgz`，放到你的项目根目录，再运行下面的命令。Vue 组件需要由宿主提供 Vue 3.5+。
+将 `ink-breath-0.2.2.tgz` 放到项目根目录，再运行下面的命令。Vue 组件需要由宿主提供 Vue 3.5+。
 
 ```bash
-pnpm add ./ink-breath-0.2.1.tgz
+pnpm add ./ink-breath-0.2.2.tgz
 ```
 
 ```vue
 <script setup lang="ts">
 import { InkScene } from 'ink-breath/vue';
 import 'ink-breath/vue.css';
+import 'ink-breath/fonts.css';
 </script>
 
 <template>
@@ -68,6 +69,7 @@ pnpm dev
 | `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
 | `quality` | `auto`、`low`、`medium` 或 `high`，默认 `auto` |
 | `textLayout` | `original` 或 `top`，默认 `original` |
+| `fonts` | 可选的 `chinese` 和 `latin` 字体 family 列表，按优先级排列 |
 | `interactive` | 是否响应指针，默认 `false` |
 | `autoInk` | 是否自动落墨，默认 `true` |
 | `active` | 是否运行动画，默认 `true` |
@@ -82,6 +84,7 @@ Core 不依赖 Vue。下面的例子假设页面上已有一个带宽高的 `#in
 
 ```ts
 import { InkEngine } from 'ink-breath';
+import 'ink-breath/fonts.css';
 
 const host = document.querySelector<HTMLElement>('#ink-stage')!;
 const ink = new InkEngine({ container: host, renderer: 'auto', theme: 'light' });
@@ -93,7 +96,9 @@ ink.setMotif('mountain');
 ink.destroy();
 ```
 
-引擎还提供 `setTheme`、`configure`、`resize`、`dropInk`、`clear`、`pause`、`resume` 和只读的 `stats`。浏览器需要支持 Canvas、ResizeObserver 等 DOM API。显式指定 `webgl` 时，初始化失败会抛错。字体不可用时会使用后备字体。
+引擎还提供 `setTheme`、`configure`、`resize`、`dropInk`、`clear`、`pause`、`resume` 和只读的 `stats`。浏览器需要支持 Canvas、ResizeObserver 等 DOM API。显式指定 `webgl` 时，初始化失败会抛错。
+
+可选入口 `ink-breath/fonts.css` 提供马善政楷书和 Allura 的本地 WOFF2。中文缺失字形依次交给系统行楷、楷体及浏览器回退。Core 可通过构造参数 `fonts` 或 `setFonts({ chinese: ['自定义中文字体'], latin: ['自定义拉丁字体'] })` 调整优先级。Vue 的 `fonts` 属性使用同一配置。字体就绪后，墨息会重绘当前文字并保留场景进度。两套字体的 SIL OFL 1.1 原文随包放在 `src/fonts/`。
 
 ## 开发与验证
 
@@ -107,7 +112,7 @@ pnpm test:text       # 文本布局验证
 pnpm verify:package  # 打包、安装并构建 Vue 消费端
 ```
 
-从源码验证 Vue 消费端时，先在仓库根目录运行 `pnpm build` 和 `pnpm verify:package`。如需手动查看示例，再进入 `examples/vue-consumer/` 运行 `pnpm dev`。
+从源码验证 Vue 消费端时，先在仓库根目录运行 `pnpm build` 和 `pnpm verify:package`。如需手动查看示例，用 `pnpm pack --pack-destination artifacts` 生成示例引用的包，再进入 `examples/vue-consumer/` 安装依赖并运行 `pnpm dev`。
 
 ## 许可证
 

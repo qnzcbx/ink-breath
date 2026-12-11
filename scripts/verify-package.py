@@ -1,6 +1,6 @@
 """实际打包、检查清单、安装到独立消费方并构建；不使用源码 alias。"""
 from pathlib import Path
-import subprocess, os, json, tarfile
+import subprocess, os, json, tarfile, shutil
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/package-verification'
@@ -9,13 +9,20 @@ PNPM='pnpm.cmd' if os.name=='nt' else 'pnpm'
 def run(*args,cwd=ROOT):
     subprocess.run([PNPM,*args],cwd=cwd,check=True)
 
-packages=ROOT/'artifacts';packages.mkdir(exist_ok=True)
+# 保留 artifacts 下的原版发布包，验收构建使用独立产物和消费者。
+packages=OUT
 run('pack','--pack-destination',str(packages))
 version=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))['version']
 archive=packages/f'ink-breath-{version}.tgz'
 with tarfile.open(archive) as package:
     names=package.getnames()
-    assert all(n in ('package/package.json', 'package/README.md') or n.startswith('package/dist/') for n in names),names
+    assert all(n in ('package/package.json', 'package/README.md', 'package/LICENSE')
+               or n.startswith(('package/dist/', 'package/src/fonts/')) for n in names), names
+    fonts = ('ma-shan-zheng.woff2', 'allura.woff2')
+    for font in fonts:
+        assert package.extractfile(f'package/src/fonts/{font}').read(4) == b'wOF2'
+    for license in ('OFL-MaShanZheng.txt', 'OFL-Allura.txt'):
+        assert b'SIL OPEN FONT LICENSE' in package.extractfile(f'package/src/fonts/{license}').read()
     meta=json.load(package.extractfile('package/package.json'))
     for name,value in meta['exports'].items():
         for target in ([value] if isinstance(value,str) else value.values()):
@@ -24,16 +31,20 @@ with tarfile.open(archive) as package:
     assert b'from "vue"' in package.extractfile('package/dist/vue.js').read()
 
 # 普通本地 tgz 安装，明确禁用 workspace 链接。
-consumer=ROOT/'examples/vue-consumer'
+consumer=OUT/'vue-consumer'
+shutil.copytree(ROOT/'examples/vue-consumer', consumer, dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns('node_modules', 'dist', 'pnpm-lock.yaml'))
 consumer_package=consumer/'package.json'
 consumer_meta=json.loads(consumer_package.read_text(encoding='utf-8'))
-consumer_meta['dependencies']['ink-breath']=f'file:../../artifacts/{archive.name}'
+consumer_meta['dependencies']['ink-breath']=f'file:../{archive.name}'
 consumer_package.write_text(json.dumps(consumer_meta,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-run('install',cwd=consumer)
+run('install','--force',cwd=consumer)
 run('build',cwd=consumer)
 installed=consumer/'node_modules/ink-breath/package.json'
 assert json.loads(installed.read_text())['version']==version
 assert (consumer/'node_modules/ink-breath/dist/vue.css').is_file()
+for font in fonts:
+    assert list((consumer/'dist/assets').glob(f'{font[:-6]}-*.woff2')), font
 
 # 单独的无 Vue 消费方，证明核心入口不要求解析 Vue。
 core=OUT/'core-consumer';core.mkdir(exist_ok=True)

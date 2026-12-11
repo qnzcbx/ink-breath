@@ -1,10 +1,11 @@
 {
   "name": "ink-breath",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "MIT",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "src/fonts"
   ],
   "types": "./dist/types/main.d.ts",
   "exports": {
@@ -16,7 +17,8 @@
       "types": "./dist/types/vue/index.d.ts",
       "import": "./dist/vue.js"
     },
-    "./vue.css": "./dist/vue.css"
+    "./vue.css": "./dist/vue.css",
+    "./fonts.css": "./src/fonts/index.css"
   },
   "sideEffects": [
     "**/*.css"

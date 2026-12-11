@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 from browser_helpers import INIT, tick
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'notes/verification'
+OUT=Path(os.environ.get('INK_VERIFY_OUTPUT', ROOT/'notes/verification'))
+OUT.mkdir(parents=True, exist_ok=True)
 BASE=os.environ.get('INK_VUE_URL','http://127.0.0.1:5196')
 CHROME=os.environ.get('CHROMIUM_PATH',r'C:/Users/86151/AppData/Local/ms-playwright/chromium-1243/chrome-win64/chrome.exe')
 TRACK="""(() => {

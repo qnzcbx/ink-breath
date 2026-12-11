@@ -1,9 +1,15 @@
 import type { InkRuntime } from "../types";
 // 从 ink-breath-v4.4.html 忠实提取；实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
+import { usesPortraitLotusFish } from "./PondComposition";
 export function createFish(env: InkRuntime) {
 function drawFish(c: CanvasRenderingContext2D,time: number=0){
-  const sw=env.W<740?Math.min(env.W/690,env.H/980,.73):Math.min(env.W/1450,env.H/920,1.05), ox=env.W<740?env.W*.08:env.W*.08, oy=env.W<740?env.H*.66:env.H*.59;
+  const pond = env.pondScene?.hasLotus;
+  const portrait = usesPortraitLotusFish(env);
+  const sw = portrait ? Math.min(env.W / 1100, env.H / 1900)
+    : env.W < 740 ? Math.min(env.W / 690, env.H / 980, .73) : Math.min(env.W / 1450, env.H / 920, 1.05);
+  const ox = env.W * (portrait ? .195 : .08);
+  const oy = env.H * (portrait ? .861 : env.W < 740 ? .66 : .59);
   const ink=(a: any)=>`rgba(17,22,21,${clamp(a,0,1)})`;
   c.save();c.translate(ox,oy);c.scale(sw,sw);
   function RNG(seed: number){let z=seed>>>0;return()=>{z=(Math.imul(z,1664525)+1013904223)>>>0;return z/4294967296}}
@@ -149,8 +155,21 @@ function drawFish(c: CanvasRenderingContext2D,time: number=0){
     }
     c.restore();
   }
-  (env.pondScene?.hasLotus?fishes.slice(0,2):fishes).forEach(koi);c.restore();
-  env.motifRect={x:Math.max(0,ox-80*sw),y:Math.max(0,oy-270*sw),w:Math.min(env.W,1300*sw),h:620*sw};
+  if (portrait) {
+    // 选用桌面中间鱼的姿态，以浅墨落在竖屏左下。
+    const scale = 1.25;
+    const fishSize = sw * scale;
+    koi({ ...fishes[1], x: 0, y: 0, scale, rot: .30, bend: 24, arc: -22, alpha: .60 });
+    const left = Math.max(0, ox - 213 * fishSize), top = Math.max(0, oy - 143 * fishSize);
+    env.motifRect = {
+      x: left, y: top, w: Math.min(env.W, ox + 139 * fishSize) - left,
+      h: Math.min(env.H, oy + 210 * fishSize) - top,
+    };
+  } else {
+    (pond ? fishes.slice(0, 2) : fishes).forEach(koi);
+    env.motifRect={x:Math.max(0,ox-80*sw),y:Math.max(0,oy-270*sw),w:Math.min(env.W,1300*sw),h:620*sw};
+  }
+  c.restore();
 }
 
 return drawFish;

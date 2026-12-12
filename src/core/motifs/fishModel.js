@@ -159,13 +159,19 @@ export function fishModel(seed, pattern, lead = false) {
 
 // 沿切线逐段积分，保持转弯时的体长。摆波由头向尾传递，尾柄带动尾叶。
 export function spine(model, pose) {
-  const { angle, bend, beat, effort } = pose;
+  const { angle, bend, beat, effort, lift = 0, tailImpulse = 0 } = pose;
   let x = 0,
     y = 0;
   const nodes = [];
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
-    const a = angle + bend * smooth(t) + (0.025 + 0.3 * t * t) * Math.sin(beat - 4.7 * t) * effort;
+    // 浮首只弯前段。触碰的短波从尾柄起，叠加在原来的游姿上。
+    const a =
+      angle +
+      bend * smooth(t) +
+      (0.025 + 0.3 * t * t) * Math.sin(beat - 4.7 * t) * effort -
+      lift * 0.105 * (1 - smooth(t / 0.39)) +
+      tailImpulse * 0.108 * smooth((t - 0.71) / 0.27);
     const dx = Math.cos(a),
       dy = Math.sin(a);
     nodes.push({ x, y, dx, dy });

@@ -50,12 +50,12 @@ with sync_playwright() as p:
             page.evaluate('__tick(1,60)')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert page.locator('.ink-breath-root').get_attribute('data-layout') == ('wide' if w>=1024 else 'stacked')
-            page.screenshot(path=OUT/f'lotus-fish-{w}x{h}.png')
+            page.screenshot(path=OUT/f'lotus-fish-{w}x{h}.png', animations='disabled')
             if backend == 'webgl':
                 page.locator('#themeBtn').evaluate('b=>b.click()')
                 page.evaluate('__tick(1,80)')
                 assert page.locator('body').get_attribute('data-theme') == 'dark'
-                page.screenshot(path=OUT/f'dark-{w}x{h}.png')
+                page.screenshot(path=OUT/f'dark-{w}x{h}.png', animations='disabled')
                 page.locator('#themeBtn').evaluate('b=>b.click()')
                 page.evaluate('__tick(1,80)')
             print(backend, w, h, 'passed', flush=True)

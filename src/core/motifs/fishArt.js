@@ -23,7 +23,7 @@ const themes = [
 ];
 // 莲下的鱼用淡墨分水，保留眼部与鳃后的少量重墨。
 const pondThemes = [
-  { ...themes[0], ink: '#414646', wash: '#7a7b79', belly: '#dedfdd' },
+  { ...themes[0], ink: '#302e2a', wash: '#776852', belly: '#f5eee1' },
   { ...themes[1], ink: '#abc0b8', wash: '#7d9996', belly: '#526566' },
 ];
 const models = new Map();
@@ -368,15 +368,15 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, style = 'pon
   }
   const outer = ray(1),
     inner = ray(0);
-  c.beginPath();
-  c.moveTo(...outer[0]);
-  c.bezierCurveTo(...outer[1], ...outer[2], ...outer[3]);
+  const membrane = new Path2D();
+  membrane.moveTo(...outer[0]);
+  membrane.bezierCurveTo(...outer[1], ...outer[2], ...outer[3]);
   for (let i = 23; i >= 0; i--) {
     const u = i / 24;
-    c.lineTo(...(shoal && tail ? ray(u)[3] : end(u)));
+    membrane.lineTo(...(shoal && tail ? ray(u)[3] : end(u)));
   }
-  c.bezierCurveTo(...inner[2], ...inner[1], ...inner[0]);
-  c.closePath();
+  membrane.bezierCurveTo(...inner[2], ...inner[1], ...inner[0]);
+  membrane.closePath();
   const grad = c.createLinearGradient(...outer[0], ...outer[3]);
   grad.addColorStop(0, p.ink + 'd9');
   grad.addColorStop(0.26, p.wash + '85');
@@ -384,7 +384,7 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, style = 'pon
   grad.addColorStop(1, p.ink + (tail && !lead ? '00' : '19'));
   c.fillStyle = grad;
   c.globalAlpha = opacity * 0.67;
-  c.fill();
+  c.fill(membrane);
   for (let i = 0; i < rays.length; i++) {
     const { u, alpha, tip, width } = rays[i];
     const [a, b, d, e] = ray(u);
@@ -410,7 +410,7 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, style = 'pon
         ...point(0.43 + 0.62 * u + 0.17 * (tip - 0.5), 0.52 * u + 0.17 * (tip - 0.5)),
       );
       c.strokeStyle = p.ink;
-      c.globalAlpha = opacity * alpha * 0.48;
+      c.globalAlpha = opacity * alpha * 0.61;
       c.lineWidth = width;
       c.stroke();
     }
@@ -442,6 +442,7 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, style = 'pon
   c.strokeStyle = p.ink;
   c.stroke();
   c.setLineDash([]);
+  return membrane;
 }
 
 // 俯视只见一片背鳍。根部沿中轴延伸，鳍条向尾部斜收，弯身时仍贴住鱼背。
@@ -518,10 +519,21 @@ function face(c, p, body, alpha, lead) {
   }
 }
 
-// 破开的水光沿水平方向铺开。底色和碎笔按主题缓存，鱼游动时只更新落点和波圈。
+// 沿波弧两端收淡，避免暗底上留下齐整的亮线断口。
+function rippleInk(c, color, from, to) {
+  const ink = c.createLinearGradient(...from, ...to);
+  ink.addColorStop(0, color + '00');
+  ink.addColorStop(0.24, color);
+  ink.addColorStop(0.68, color);
+  ink.addColorStop(1, color + '00');
+  return ink;
+}
+
+// 破开的水光沿水平方向铺开。莲池仍用原底稿，暗色浅底单独缓存。
 const pools = new Map();
-function pool(p) {
-  if (pools.has(p)) return pools.get(p);
+function pool(p, quiet = false) {
+  const key = quiet ? 'dark-shallows' : p;
+  if (pools.has(key)) return pools.get(key);
   const paper = document.createElement('canvas');
   paper.width = 864;
   paper.height = 346;
@@ -543,7 +555,7 @@ function pool(p) {
     const a = r() * 0.036;
     spot(c, [x, y], r() * 108, 1 + r() * 9, i % 4 ? p.wash : glint, a, r() * 0.13 - 0.09);
   }
-  for (let i = 0; i < 96; i++) {
+  for (let i = 0; i < (quiet ? 56 : 96); i++) {
     const a = r() * 6.28,
       span = 0.09 + r() * 0.87,
       radius = 119 + r() * 264;
@@ -554,38 +566,44 @@ function pool(p) {
       arc.push([radius * Math.cos(t) + offset, 0.32 * radius * Math.sin(t) + offset * 0.74]);
     }
     const light = i % 4 !== 0;
+    const color = light ? glint : p.wash;
     stroke(
       c,
       arc,
-      light ? glint : p.wash,
+      quiet ? rippleInk(c, color, arc[0], arc.at(-1)) : color,
       0.53 + r() * 1.45,
-      (0.13 + 0.58 * r()) * (light ? 0.71 : 0.1),
+      (0.13 + 0.58 * r()) * (light ? 0.71 : 0.1) * (quiet ? 0.62 : 1),
     );
   }
-  pools.set(p, paper);
+  pools.set(key, paper);
   return paper;
 }
 
 function shallows(c, p, body, pose) {
   const [x, y] = body.at(0.49);
+  const dark = p === themes[1];
   c.save();
   c.translate(x, y + 24);
   c.rotate(-0.095);
-  c.globalAlpha = pose.alpha * (p === themes[0] ? 0.85 : 0.56);
-  c.drawImage(pool(p), -432, -173);
+  c.globalAlpha = pose.alpha * (dark ? 0.56 : 0.85);
+  c.drawImage(pool(p, dark), -432, -173);
   // 胸鳍下的浅波向外展开，随前一次划水的余势消退。
-  for (let i = 0; i < 3; i++) {
-    const t = (pose.beat * 0.14 + i / 3) % 1;
+  const layers = dark ? 2 : 3;
+  for (let i = 0; i < layers; i++) {
+    const t = (pose.beat * 0.14 + i / layers) % 1;
     const radius = 84 + 282 * t;
+    const start = 0.18 + i * 0.36, end = 2.69 + i * 0.29;
     c.beginPath();
-    c.ellipse(0, 0, radius, 0.34 * radius, 0, 0.18 + i * 0.36, 2.69 + i * 0.29);
-    c.globalAlpha = pose.alpha * Math.sin(t * Math.PI) * 0.11;
+    c.ellipse(0, 0, radius, 0.34 * radius, 0, start, end);
+    c.globalAlpha = pose.alpha * Math.sin(t * Math.PI) * (dark ? 0.066 : 0.11);
     c.lineWidth = 1.8 - t;
-    c.strokeStyle = p.wash;
+    c.strokeStyle = dark
+      ? rippleInk(c, p.wash, [radius * Math.cos(start), 0], [radius * Math.cos(end), 0])
+      : p.wash;
     c.stroke();
     c.translate(0, -2.5);
     c.globalAlpha *= 3.8;
-    c.strokeStyle = p === themes[0] ? '#fff' : p.ink;
+    if (!dark) c.strokeStyle = '#fff';
     c.stroke();
     c.translate(0, 2.5);
   }
@@ -594,7 +612,9 @@ function shallows(c, p, body, pose) {
 
 function wake(c, p, pose) {
   const { beat, angle, alpha, pond } = pose;
+  const darkShallows = !pond && p === themes[1];
   for (let j = 0; j < 6; j++) {
+    if (darkShallows && j % 3 === 2) continue;
     const phase = (beat * 0.13 + j * 0.172) % 1;
     const radius = 32 + phase * 108;
     const start = j % 2 === 0 ? 0.22 : 3.36;
@@ -611,28 +631,46 @@ function wake(c, p, pose) {
     c.strokeStyle = j % 3 ? p.wash : p.paper;
     c.lineWidth = 1.15 + j * 0.17;
     c.globalAlpha = alpha * Math.sin(phase * Math.PI) * (j % 3 ? (pond ? 0.29 : 0.165) : 0.78);
+    if (darkShallows) c.globalAlpha *= 0.6;
     c.stroke();
-  }
-  if (pond) return;
-  for (const [x, y, r] of [
-    [-37, -38, 5],
-    [5, -68, 3],
-    [-46, -56, 2.1],
-  ]) {
-    const v = y + Math.sin(beat * 0.52 + x) * 4;
-    spot(c, [x, v], r, r * 0.91, p.paper, alpha * 0.59);
-    c.beginPath();
-    c.arc(x, v, r, -2.9, -0.53);
-    c.strokeStyle = p.ink;
-    c.lineWidth = 1.28;
-    c.globalAlpha = alpha * 0.38;
-    c.stroke();
-    spot(c, [x - 1, v + 2], r * 0.5, r * 0.2, p.wash, alpha * 0.34);
+    // 莲下的浅波在吻端断开，较宽的淡墨与窄亮边沿同一道弧扩散。
+    if (pond && j % 3) {
+      c.save();
+      c.globalAlpha *= 0.36;
+      c.lineWidth *= 3.7;
+      c.stroke();
+      c.restore();
+    }
   }
 }
 
+export function paintBubble(c, dark, x, y, r, alpha) {
+  const p = themes[+dark];
+  c.save();
+  spot(c, [x, y], r, r * 0.95, p.paper, alpha * 0.5);
+  c.beginPath();
+  c.arc(x, y, r, -2.95, -0.38);
+  c.strokeStyle = p.ink;
+  c.lineWidth = 1.38;
+  c.globalAlpha = alpha * 0.48;
+  c.stroke();
+  spot(c, [x - r * 0.18, y + r * 0.5], r * 0.51, r * 0.18, p.wash, alpha * 0.41);
+  spot(c, [x - r * 0.33, y - r * 0.42], r * 0.23, r * 0.18, p.paper, alpha * 0.96);
+  c.restore();
+}
+
 export function paintFish(c, pose, dark) {
-  const { seed, pattern, beat, effort, alpha, pond } = pose;
+  const {
+    seed,
+    pattern,
+    beat,
+    effort,
+    alpha,
+    pond,
+    tailImpulse = 0,
+    paddle: strokeWeight = 1,
+    lift = 0,
+  } = pose;
   const lead = !pond && pattern === 'ink';
   const key = seed + '/' + pattern + '/' + lead;
   if (!models.has(key)) models.set(key, fishModel(seed, pattern, lead));
@@ -653,28 +691,33 @@ export function paintFish(c, pose, dark) {
     c.drawImage(pool(themes[+dark]), x - 410, y - 101, 820, 264);
   }
   wake(c, p, pose);
+  const contours = [];
   // 尾鳍基部埋入尾柄最后一个截面以内。两叶的长短、推水相位不同。
   const sway = Math.sin(beat - 5.45) * effort;
   const style = pond ? 'pond' : pattern;
   for (const side of [1, -1]) {
     const length = (side === 1 ? 224 : 179) * (pose.tailScale ?? (lead ? 0.77 : 0.91));
-    fin(
-      c,
-      p,
-      rays,
-      frame(0.952, side * 0.35),
-      side,
-      length,
-      pond ? 85 : lead ? 53 : 60,
-      ((sway * (lead ? 24 : pond ? 33 : 39) - (pond ? 17 : lead ? 21 : 27)) * length) / 220,
-      alpha * (pond ? 0.61 : 0.64),
-      style,
-      true,
+    contours.push(
+      fin(
+        c,
+        p,
+        rays,
+        frame(0.952, side * 0.35),
+        side,
+        length,
+        pond ? 85 : lead ? 53 : 60,
+        ((tailImpulse * 21 + sway * (lead ? 24 : pond ? 33 : 39) - (pond ? 17 : lead ? 21 : 27)) *
+          length) /
+          220,
+        alpha * (pond ? 0.71 : 0.64),
+        style,
+        true,
+      ),
     );
   }
   // 胸鳍、腹鳍各一对。腹面正中的臀鳍在这个视角被身体遮住。
   for (const side of [1, -1]) {
-    const paddle = Math.sin(beat - 1.14 + side * 0.54);
+    const paddle = Math.sin(beat - 1.14 + side * 0.54) * strokeWeight + lift * 0.5;
     fin(
       c,
       p,
@@ -684,14 +727,15 @@ export function paintFish(c, pose, dark) {
       87 + paddle * 10,
       84 - paddle * 14,
       side * 6,
-      alpha * (pond ? 0.63 : 0.51),
+      alpha * (pond ? 0.69 : 0.51),
       style,
     );
     fin(c, p, rays, frame(0.564, side * 0.74), side, 82, 34 + side * sway * 6, side * 9, alpha * 0.36);
   }
   // 轮廓包住所有鳍根。留白透出水色，不能以 destination-out 擦掉相交的鱼。
-  c.beginPath();
-  body.trace(c, outline);
+  const skin = new Path2D();
+  body.trace(skin, outline);
+  contours.push(skin);
   if (pond) {
     const taper = c.createLinearGradient(...at(0.85), ...at(1));
     taper.addColorStop(0, p.belly);
@@ -699,13 +743,13 @@ export function paintFish(c, pose, dark) {
     c.fillStyle = taper;
   } else c.fillStyle = p.belly;
   c.globalAlpha = alpha * (pond ? 0.81 : lead ? 0.65 : 0.91);
-  c.fill();
+  c.fill(skin);
   c.lineWidth = 1.06;
   c.strokeStyle = p.wash;
   c.globalAlpha = alpha * (pond ? 0.12 : 0.21);
-  c.stroke();
+  c.stroke(skin);
   c.save();
-  c.clip();
+  c.clip(skin);
   if (pond) {
     // 头部积墨，向尾柄退晕。渐变两端都随中轴更新。
     const depth = c.createLinearGradient(...at(0), ...at(0.94));
@@ -714,7 +758,7 @@ export function paintFish(c, pose, dark) {
     depth.addColorStop(1, p.ink + '03');
     c.fillStyle = depth;
     c.globalAlpha = alpha;
-    c.fill();
+    c.fill(skin);
   }
   if (lead) {
     const depth = c.createLinearGradient(...at(0.38, 32), ...at(0.38, -37));
@@ -723,7 +767,7 @@ export function paintFish(c, pose, dark) {
     depth.addColorStop(1, p.paper + '18');
     c.fillStyle = depth;
     c.globalAlpha = alpha;
-    c.fill();
+    c.fill(skin);
   }
   for (const mark of marks) {
     c.beginPath();
@@ -732,7 +776,7 @@ export function paintFish(c, pose, dark) {
     c.globalAlpha =
       alpha *
       mark.alpha *
-      (pond ? (mark.color === 'wash' ? 0.32 : 0.63) : mark.color === 'wash' ? (lead ? 0.64 : 0.42) : 1);
+      (pond ? (mark.color === 'wash' ? 0.3 : 0.84) : mark.color === 'wash' ? (lead ? 0.64 : 0.42) : 1);
     c.fill();
   }
   for (const layer of model.flecks) {
@@ -740,14 +784,14 @@ export function paintFish(c, pose, dark) {
     for (let j = 0; j < layer.paths.length; j += small ? 2 : 1)
       body.trace(c, layer.paths[j], small ? 2 : 1);
     c.fillStyle = p[layer.color];
-    c.globalAlpha = alpha * layer.alpha * (pond ? 0.31 : lead ? 0.94 : 0.68);
+    c.globalAlpha = alpha * layer.alpha * (pond ? 0.47 : lead ? 0.94 : 0.68);
     c.fill();
   }
   if (lead || pond) {
     // 淡水色沿鱼腹托起一线留白，压低腹侧硬边。
     const belly = c.createLinearGradient(...at(0.4, 3), ...at(0.4, -39));
     belly.addColorStop(0, p.paper + '00');
-    belly.addColorStop(1, p.paper + (pond ? '86' : '6b'));
+    belly.addColorStop(1, p.paper + (pond ? 'b4' : '6b'));
     c.fillStyle = belly;
     c.globalAlpha = alpha;
     c.fillRect(-500, -500, 1000, 1000);
@@ -796,6 +840,7 @@ export function paintFish(c, pose, dark) {
     glint.push(at(t, model.radii[Math.round(t * samples)] * 0.58 + Math.sin(j * 0.64) * 1.4));
   }
   stroke(c, glint, p.paper, 1.7, alpha * (pond ? 0.14 : 0.24));
-  face(c, p, body, alpha * (pond ? 0.77 : 1), lead);
+  face(c, p, body, alpha * (pond ? 0.96 : 1), lead);
   c.restore();
+  return contours;
 }

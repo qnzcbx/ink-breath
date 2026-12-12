@@ -272,7 +272,8 @@ class InkPond {
     return clamp(Math.min(env.W / 1450, env.H / 900), .46, 1.13);
   }
   drawLotusFish(c: CanvasRenderingContext2D, art: LotusFishArt) {
-    const {x,y,scale}=pondLayout(env.W,env.H).lotus;
+    const view=pondLayout(env.W,env.H);
+    const {x,y,scale}=view.lotus;
     const paint=({canvas,left,top,w,h}:typeof art.leaf)=>c.drawImage(canvas,left,top,w,h);
     c.save();
     c.translate(x,y);
@@ -285,6 +286,12 @@ class InkPond {
     paint(art.leaf);
     c.restore();
     paint(art.front);
+    c.restore();
+    const size=view.scale*(view.portrait ? .72 : .83);
+    c.save();
+    c.translate(0,env.H-art.corner.h*size);
+    c.scale(size,size);
+    paint(art.corner);
     c.restore();
   }
   addRing(x: number,y: number,alpha: number=.3){this.rings.push({x,y,age:0,life:1.6+Math.random()*.8,alpha});if(this.rings.length>55)this.rings.shift()}

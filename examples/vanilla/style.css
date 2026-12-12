@@ -35,6 +35,10 @@ input {
 button {
   cursor: pointer;
 }
+/* 全屏游鱼场景保留双指缩放，让单指滑过水面时持续收到指针事件。 */
+#stage:has(> .ink-breath-root:is([data-fish], [data-lotus-fish])) {
+  touch-action: pinch-zoom;
+}
 body[data-theme="dark"] {
   --paper: #11171a;
   --ink: #e5e6df;

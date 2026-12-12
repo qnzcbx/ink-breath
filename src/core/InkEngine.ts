@@ -80,7 +80,6 @@ export class InkEngine {
       inkCanvas, fallbackCanvas, pondCanvas,
       dirtyGlyph: true, dirtyMotif: true, glyphDirection: 1,
       glyphRect: null as Rect, motifRect: null as Rect,
-      fishPointer: { x: -9999, y: -9999, t: -9999 },
       pondScene: null as ReturnType<typeof createPond> | null,
       explicitMotif: false,
       qualityScale: options.quality === 'low' ? .5 : options.quality === 'medium' ? .75 : 1,
@@ -216,6 +215,7 @@ export class InkEngine {
   destroy(): void {
     if (this.disposed) return;
     this.disposed = true; this.stop(); this.abort.abort(); this.observer.disconnect();
+    this.drawFish.reset();
     this.bamboo?.destroy(); this.bamboo = undefined;
     this.plum?.destroy(); this.plum = undefined;
     this.mountain?.destroy(); this.mountain = undefined;
@@ -237,7 +237,8 @@ export class InkEngine {
       motif: s.motifKind, lotus: p?.hasLotus ?? false, rain: p?.hasRain ?? false,
       progress: s.progress, time: this.time, paused: this.paused, destroyed: this.disposed };
   }
-  private stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; this.pointer = this.down = null; }
+  private stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; this.resetPointer(); }
+  private resetPointer(): void { this.pointer = this.down = null; this.drawFish.release(); }
   private frame = (now: number): void => {
     this.raf = 0;
     if (this.disposed || this.paused || document.hidden) return;
@@ -259,6 +260,8 @@ export class InkEngine {
     this.mountain?.destroy();
     this.mountain = undefined;
     if (text !== this.scene) {
+      this.resetPointer();
+      this.drawFish.reset();
       s.motifCreateTime = this.time;
       this.shrimp = undefined;
       this.bamboo?.destroy();
@@ -304,6 +307,7 @@ export class InkEngine {
     e.dirtyMotif = true;
   }
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
+    if (this.env.state.motifKind === '鱼') return this.drawFish.hit(x, y, this.time * .001, dx, dy);
     return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time)
       ?? this.plum?.hit(x, y) ?? this.shrimp?.hit(x, y, this.time) ?? false;
   }
@@ -319,7 +323,8 @@ export class InkEngine {
   private bindEvents(interactive: boolean): void {
     const signal = this.abort.signal;
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.stop(); else if (!this.paused) this.resume(); }, { signal });
-    window.addEventListener('blur', () => { this.pointer = this.down = null; }, { signal });
+    const reset = () => this.resetPointer();
+    window.addEventListener('blur', reset, { signal });
     // 屏幕 DPR 可变化，尺寸仍由宿主决定。
     window.addEventListener('resize', () => this.resize(), { signal });
     if (!interactive) return;
@@ -342,11 +347,12 @@ export class InkEngine {
           Math.hypot(p.x - this.down.x, p.y - this.down.y) < 7 && p.at - this.down.at < 500) {
         this.dropInk(p.x / this.env.W, p.y / this.env.H, .52);
       }
-      this.pointer = this.down = null;
+      reset();
     }, { signal });
     this.host.addEventListener('pointermove', event => {
-      if (blocked(event)) { this.pointer = null; return; }
+      if (blocked(event)) { this.pointer = null; this.drawFish.release(); return; }
       const p = point(event), old = this.pointer;
+      if (!old && this.env.state.motifKind === '鱼') this.hitScenery(p.x, p.y);
       if (old) {
         const dx = p.x - old.x, dy = p.y - old.y, dist = Math.hypot(dx, dy);
         const onScenery = dist > 0 && this.hitScenery(p.x, p.y, dx, dy);
@@ -354,14 +360,12 @@ export class InkEngine {
           if (!onScenery) this.renderer.disturbance(p.x / this.env.W, 1 - p.y / this.env.H, dx, dy, !!this.down);
           this.env.pondScene?.hit(p.x, p.y, dx, dy);
           if (dist > 4) {
-            if (this.env.state.motifKind === '鱼') this.env.fishPointer = { x: p.x, y: p.y, t: this.time * .001 };
             this.eraseGlyph(p.x, p.y, clamp(34 + dist * .8, 44, 92));
           }
         }
       }
       this.pointer = p;
     }, { signal });
-    const reset = () => { this.pointer = this.down = null; };
     this.host.addEventListener('pointerleave', reset, { signal });
     this.host.addEventListener('pointercancel', reset, { signal });
   }

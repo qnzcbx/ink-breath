@@ -62,7 +62,6 @@ export interface InkRuntime {
   dirtyGlyph: boolean; dirtyMotif: boolean; glyphDirection: number;
   glyphRect: { x: number; y: number; w: number; h: number } | null;
   motifRect: { x: number; y: number; w: number; h: number } | null;
-  fishPointer: { x: number; y: number; t: number };
   pondScene: PondScene | null; qualityScale: number; explicitMotif: boolean;
   animateMotif(now: number): void; setStatus(text: string): void;
 }

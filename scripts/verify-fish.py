@@ -132,8 +132,7 @@ def themes(page):
 CLEARANCE = """// 分别读取左下锦鲤与主鱼在同一帧的实际轮廓。水纹、气泡、浮萍不计入遮挡。
 async ({w,h,frames})=>{
   const { createFish } = await import('/src/core/motifs/Fish.ts');
-  const pointer={x:-9999,y:-9999,t:-9999};
-  const draw=createFish({W:w,H:h,state:{dark:false},fishPointer:pointer});
+  const draw=createFish({W:w,H:h,state:{dark:false,motifCreateTime:0}});
   const canvas=document.createElement('canvas');
   const width=canvas.width=Math.ceil(w*.72),height=canvas.height=Math.ceil(h*.54);
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -158,13 +157,9 @@ async ({w,h,frames})=>{
   let min=Infinity, closest, samples=0;
   for(let n=0;n<frames;n++){
     const t=n*.15;
-    if(n>=200){
-      pointer.x=w*(.36+.22*Math.cos(t*.84));
-      pointer.y=h*(.77+.15*Math.sin(t*1.65));
-      pointer.t=t;
-    }
     count=0;
     draw(ctx,t);
+    if(n>=200)draw.hit(w*(.36+.22*Math.cos(t*.84)),h*(.77+.15*Math.sin(t*1.65)),t);
     if(count!==(w<=600?2:3))throw Error('unexpected fish count '+count);
     const main=capture();
     let gap=height;
@@ -190,6 +185,58 @@ def clearance(page):
         report.append(result)
         print('Fish clearance', result, flush=True)
     (OUT/'clearance.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+
+
+# 使用真实游线和画笔，单独采样鱼体。绕叶小鱼走完一圈，检查长尾与邻鱼的遮挡。
+POND_CYCLE = """async ([W, H, count]) => {
+  const {createFish} = await import('/src/core/motifs/Fish.ts');
+  const draw = createFish({W, H, state:{dark:false, motifCreateTime:0},
+    pondScene:{hasLotus:true}});
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = Math.round(W*.5), h = canvas.height = Math.round(H*.31);
+  const c = canvas.getContext('2d', {willReadFrequently:true});
+  c.translate(0, h-H*.5);
+  c.scale(.5,.5);
+  const gradient = c.createLinearGradient.bind(c), stroke = c.stroke.bind(c), fill = c.fill.bind(c);
+  const pixels = () => c.getImageData(0,0,w,h).data;
+  let water, fish;
+  // 每尾以一块水色起笔，从第一道鳍膜渐变开始采集，排除鱼身周围的水波。
+  c.drawImage = () => {
+    if(!water) fish.push(pixels());
+    water = true;
+    c.save(); c.resetTransform(); c.clearRect(0,0,w,h); c.restore();
+  };
+  c.createLinearGradient = (...args) => {water=false; return gradient(...args)};
+  c.stroke = (...args) => {if(!water) stroke(...args)};
+  c.fill = (...args) => {if(!water) fill(...args)};
+  const frames = 240;
+  let worst = 0;
+  for(let i=0; i<frames; i++){
+    fish = [];
+    water = true;
+    draw(c, i*2*Math.PI/.22/frames);
+    fish.push(pixels());
+    if(fish.length!==count) throw Error('Fish count '+fish.length);
+    for(let k=1; k<count; k++){
+      let size=0, common=0;
+      for(let j=3; j<fish[k].length; j+=4) if(fish[k][j]>=8){
+        size++;
+        if(fish[0][j]>=8 || (k===2 && fish[1][j]>=8)) common++;
+      }
+      if(size<50) throw Error('Empty contour');
+      worst = Math.max(worst,common/size);
+    }
+  }
+  return {W,H,frames,worst};
+}"""
+
+
+def pond_cycle(page):
+    sizes = [(1672,941,3), (768,1024,2), (390,844,2), (375,720,2), (320,568,2)]
+    report = [page.evaluate(POND_CYCLE, case) for case in sizes]
+    assert all(frame['worst'] < .01 for frame in report), report
+    (OUT/'pond-cycle.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+    print('Pond swimming cycle passed', report, flush=True)
 
 
 # Playwright renders a continuous series with fixed time increments; no independent movement driver.
@@ -247,6 +294,7 @@ with sync_playwright() as p:
     page=open_demo(browser,'canvas')
     pupils(page)
     layouts(page)
+    pond_cycle(page)
     clearance(page)
     page.close()
     page=open_demo(browser,'webgl')

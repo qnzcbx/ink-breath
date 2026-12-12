@@ -1,14 +1,18 @@
-import { cubic, mix, randomFor, TAU } from './plumModel.js';
+import { cubic, mix, randomFor, noise, TAU } from './plumModel.js';
 import { surface, contour, line, dot, stem, mist } from './lotusRainArt.js';
+import { landscape } from './pondLandscape.js';
+export { drawPondWater } from './pondLandscape.js';
 
 const themes = [
   {
     paper: '#faf7f1',
-    ink: '#242e2d',
-    leaf: '#73785e',
+    ink: '#374536',
+    leaf: '#777f60',
+    rim: '#c48752',
     vein: '#3a4135',
     light: '#fffdf5',
     water: '#767166',
+    glint: '#fffdf5',
     blush: '#d77a90',
     tip: '#83213b',
     silk: '#fff8f2',
@@ -17,9 +21,11 @@ const themes = [
     paper: '#171e20',
     ink: '#b5c9c2',
     leaf: '#78958a',
+    rim: '#e4b98c',
     vein: '#dae5d7',
     light: '#e2e5d9',
     water: '#98bcb9',
+    glint: '#586e6b',
     blush: '#c77491',
     tip: '#9d3f63',
     silk: '#ead2c8',
@@ -27,64 +33,115 @@ const themes = [
 ];
 const cache = new Map();
 
-// 面、背共享同一道折线，从左端低垂的叶尖，经叶心到右侧翻出的薄边。
+// 以叶柄为支点对齐画稿。外沿、向上翻的叶面和下方露出的叶背分别收笔。
+const hub = [1244, 793];
 const lip = [
-  [933, 830],
-  [966, 817],
-  [993, 800],
-  [1017, 769],
-  [1055, 752],
-  [1090, 752],
-  [1139, 773],
-  [1172, 775],
-  [1197, 760],
-  [1226, 723],
-  [1260, 697],
-  [1297, 694],
-  [1332, 705],
-  [1359, 703],
-  [1386, 682],
-  [1402, 633],
-  [1425, 611],
-  [1450, 610],
-  [1481, 629],
+  [923, 801],
+  [934, 781],
+  [948, 767],
+  [963, 769],
+  [976, 782],
+  [991, 810],
+  [1012, 834],
+  [1033, 842],
+  [1050, 839],
+  [1070, 813],
+  [1088, 804],
+  [1110, 807],
+  [1137, 822],
+  [1162, 825],
+  [1181, 814],
+  [1204, 769],
+  [1220, 760],
+  [1239, 753],
+  [1253, 738],
+  [1274, 695],
+  [1301, 682],
+  [1326, 684],
+  [1355, 690],
+  [1377, 685],
+  [1398, 662],
+  [1411, 621],
+  [1426, 610],
+  [1441, 609],
+  [1466, 613],
 ];
 const upper = [
-  [1456, 605],
-  [1418, 574],
-  [1375, 582],
-  [1345, 592],
-  [1305, 593],
-  [1272, 588],
-  [1242, 599],
-  [1202, 631],
-  [1167, 638],
-  [1126, 630],
-  [1092, 643],
-  [1067, 665],
-  [1032, 677],
-  [1004, 704],
-  [992, 743],
-  [967, 770],
-  [954, 781],
-  [948, 813],
+  [1465, 599],
+  [1454, 579],
+  [1436, 560],
+  [1433, 554],
+  [1427, 555],
+  [1402, 534],
+  [1375, 524],
+  [1330, 519],
+  [1304, 525],
+  [1280, 539],
+  [1259, 553],
+  [1226, 551],
+  [1199, 556],
+  [1164, 570],
+  [1141, 578],
+  [1109, 570],
+  [1090, 574],
+  [1085, 581],
+  [1080, 576],
+  [1060, 583],
+  [1036, 602],
+  [1017, 628],
+  [1006, 651],
+  [990, 668],
+  [965, 675],
+  [958, 674],
+  [943, 687],
+  [935, 710],
+  [930, 746],
+  [922, 751],
+  [918, 775],
 ];
+// 叶背的边线只在左尖、左下与右上露出，藏在波状外沿之后。
 const lower = [
-  [1455, 630],
-  [1420, 652],
-  [1384, 687],
-  [1357, 709],
-  [1326, 735],
-  [1295, 768],
-  [1245, 794],
-  [1196, 805],
-  [1141, 801],
-  [1095, 800],
-  [1044, 803],
-  [1001, 821],
-  [969, 822],
+  [1421, 639],
+  [1374, 677],
+  [1332, 691],
+  [1299, 737],
+  [1262, 780],
+  hub,
+  [1210, 804],
+  [1141, 804],
+  [1100, 810],
+  [1065, 824],
+  [1046, 835],
+  [988, 791],
+  [972, 789],
+  [944, 794],
 ];
-const hub = [1244, 793];
+const ribs = [
+  [1430, 555],
+  [1404, 534],
+  [1372, 523],
+  [1327, 519],
+  [1280, 537],
+  [1230, 551],
+  [1199, 555],
+  [1137, 578],
+  [1090, 574],
+  [1059, 583],
+  [1026, 615],
+  [990, 665],
+  [956, 677],
+  [933, 712],
+  [927, 751],
+  [948, 767],
+  [989, 804],
+  [1030, 842],
+  [1088, 805],
+  [1163, 826],
+  [1203, 771],
+  [1253, 738],
+  [1376, 684],
+  [1424, 611],
+];
 
 function fill(c, path, color, alpha) {
   c.fillStyle = color;
@@ -111,8 +168,19 @@ function veins(c, p, r, center, ends, strength) {
     const mid = mix(center, end, 0.6);
     mid[0] += r() * 34 - 17;
     mid[1] += r() * 24 - 13;
+    if (ends === ribs) {
+      mid[1] += 14 * Math.cos(i * 1.45);
+      mid[0] += 22 * Math.sin(i * 1.72);
+    }
     const curve = (t) => cubic(center, mix(center, mid, 0.42), mid, end, t);
-    const pts = Array.from({ length: 39 }, (_, j) => curve(j / 38));
+    const pts = Array.from({ length: 39 }, (_, j) => {
+      const [x, y] = curve(j / 38);
+      const taper = Math.sin((j * Math.PI) / 38);
+      return [
+        x + taper * (noise(j * 0.29, i, 11) - 0.5) * 3,
+        y + taper * (noise(j * 0.4, i, 3) - 0.5) * 2.4,
+      ];
+    });
     const len = Math.hypot(center[0] - end[0], center[1] - end[1]);
     wash(
       c,
@@ -124,19 +192,35 @@ function veins(c, p, r, center, ends, strength) {
       i % 3 ? p.ink : p.light,
       Math.atan2(end[1] - center[1], end[0] - center[0]),
     );
-    line(c, pts, 1.04, p.vein, 0.18 * strength);
-    line(c, pts.slice(0, 12), 1.5, p.vein, 0.18 * strength);
+    const weight = strength * (i % 3 === 1 ? 0.43 : 1) * (0.8 + 0.42 * r());
+    line(c, pts, 0.86, p.vein, 0.17 * weight);
+    line(c, pts.slice(0, 12), 1.5, p.vein, 0.2 * weight);
     line(
       c,
       pts.map(([x, y]) => [x + 1.4, y + 0.9]),
       0.78,
       p.light,
-      0.21 * strength,
+      0.37 * weight,
     );
     for (let j = 12; j < 33; j += 5) {
       const side = ends[(i + (j % 2 ? 1 : -1) + ends.length) % ends.length];
-      const fork = mix(pts[j + 4], side, 0.21);
-      line(c, [pts[j], mix(fork, pts[j + 2], 0.4), fork], 0.58, p.vein, 0.17 * strength);
+      const fork = mix(pts[j + 4], side, ends === ribs ? 0.37 : 0.21);
+      const arm = [pts[j], mix(fork, pts[j + 2], 0.4), fork];
+      if (ends === ribs) {
+        const twig = mix(fork, side, 0.11);
+        twig[1] += 8 * Math.sin(i + j);
+        arm.push(twig);
+        line(c, arm, 0.94, p.light, 0.12 * weight);
+        if ((i + j) % 3 === 0) dot(c, ...twig, 1.35, 0.78, p.light, 0.31 * weight);
+      }
+      line(c, arm, 0.58, p.vein, 0.16 * weight);
+      line(
+        c,
+        arm.map(([x, y]) => [x, y + 1]),
+        0.84,
+        p.light,
+        0.29 * weight,
+      );
     }
   }
 }
@@ -153,16 +237,17 @@ function leaf(c, p, r, rim, center, ends, alpha, back = false) {
   c.clip(path);
   fill(c, path, p.paper, alpha);
   const base = c.createLinearGradient(left, top, left + w * 0.16, top + h);
-  base.addColorStop(0, p.ink + '57');
-  base.addColorStop(0.39, p.ink + '37');
-  base.addColorStop(1, p.leaf + '18');
+  base.addColorStop(0, p.leaf + (back ? '23' : '75'));
+  base.addColorStop(0.39, p.leaf + (back ? '11' : '4a'));
+  base.addColorStop(1, p.leaf + (back ? '25' : '32'));
   fill(c, path, base, alpha);
   if (back) {
-    wash(c, p, 1070, 768, 120, 56, 0.42);
-    wash(c, p, 1265, 727, 82, 150, 0.41, p.leaf, 0.85);
-    wash(c, p, 1230, 738, 35, 130, 0.32, p.ink, 0.65);
+    wash(c, p, 1340, 734, 153, 119, 0.75, p.light);
+    wash(c, p, 1265, 727, 82, 150, 0.21, p.leaf, 0.85);
+    wash(c, p, 1230, 738, 35, 130, 0.15, p.ink, 0.65);
+    wash(c, p, ...hub, 66, 43, 0.22, p.leaf);
     wash(c, p, 1342, 713, 60, 65, 0.51, p.light);
-    wash(c, p, 1419, 634, 43, 85, 0.42, p.leaf, 0.59);
+    wash(c, p, 1419, 634, 43, 85, 0.48, p.paper, 0.59);
   } else {
     wash(c, p, left + 0.42 * w, top + 0.52 * h, 0.47 * w, 0.43 * h, 0.53 * alpha);
     wash(c, p, left + 0.58 * w, top + 0.36 * h, 0.17 * w, 0.61 * h, 0.21 * alpha, p.ink, 0.45);
@@ -185,7 +270,7 @@ function leaf(c, p, r, rim, center, ends, alpha, back = false) {
       r() * 0.09 * alpha,
     );
   }
-  veins(c, p, r, center, ends, alpha);
+  veins(c, p, r, center, ends, alpha * (back ? 0.82 : ends === ribs ? 1.45 : 1.22));
   c.restore();
   c.globalAlpha = 0.2 * alpha;
   c.strokeStyle = p.vein;
@@ -206,17 +291,156 @@ function grain(c, r) {
   c.putImageData(image, 0, 0);
 }
 
+// 沿用卷叶控制点，在外缘细分起伏。正反两面共用卷口，避免在折线处露白缝。
+function weathered(points, seed) {
+  const arc = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i],
+      prev = points[i - 2] || a,
+      next = points[i + 1] || b;
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3);
+    for (let j = 0; j < n; j++) {
+      const t = j / n,
+        k = arc.length;
+      const q = cubic(
+        a,
+        a.map((x, l) => x + 0.14 * (b[l] - prev[l])),
+        b.map((x, l) => x - 0.14 * (next[l] - a[l])),
+        b,
+        t,
+      );
+      const wear = (noise(k * 0.15, 2, seed) - 0.5) * 4 + (noise(k * 0.79, 1, seed) - 0.5) * 2;
+      const nick = (k + seed) % 61 === 0 ? 3.8 : 0;
+      arc.push([q[0] + (wear + nick) * 0.63, q[1] + wear + nick]);
+    }
+  }
+  return arc.slice(1);
+}
+
+function dew(c, p, x, y, size) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(-0.23);
+  c.scale(size, size);
+  wash(c, p, 1, 3, 11, 3, 0.64);
+  const g = c.createRadialGradient(-2, -2, 0, 0, 0, 6);
+  g.addColorStop(0, p.paper + '9e');
+  g.addColorStop(0.55, p.ink + '59');
+  g.addColorStop(0.87, p.light + 'b9');
+  g.addColorStop(1, p.light);
+  dot(c, 0, 0, 6.8, 4.5, g, 0.93);
+  dot(c, -2.4, -1.9, 1.88, 1.14, '#fffef9', 0.98);
+  dot(c, 3, 2.1, 1.4, 0.7, p.light, 0.88);
+  c.restore();
+}
+
 function curled(c, p, r) {
+  const top = weathered([lip.at(-1), ...upper, lip[0]], 23);
+  const face = [...lip, ...top];
+  // 先铺背面，筋脉收在叶柄；叶面盖住背面中段，避免折痕贯穿整片叶。
   leaf(
     c,
     p,
     r,
-    [...lip, ...upper],
-    [1231, 748],
-    upper.filter((_, i) => i % 2 === 0),
-    0.96,
+    [lip[0], [975, 718], [1120, 684], [1288, 623], [1402, 591], lip.at(-1), ...lower],
+    hub,
+    [
+      [1022, 790],
+      [1140, 785],
+      [1181, 766],
+      [1211, 747],
+      [1235, 735],
+      [1261, 694],
+      [1298, 669],
+      [1329, 672],
+      [1354, 671],
+    ],
+    1,
+    true,
   );
-  leaf(c, p, r, [...lip, ...lower], hub, lip.slice(2, -2), 0.96, true);
+  leaf(c, p, r, face, [1215, 743], ribs, 1);
+  c.save();
+  c.clip(contour(face));
+  wash(c, p, 1100, 641, 158, 83, 0.26, p.ink, 0.69);
+  wash(c, p, 1168, 572, 87, 94, 0.56, p.paper, -0.26);
+  wash(c, p, 1008, 799, 115, 54, 0.42, p.ink, -0.2);
+  wash(c, p, 1254, 684, 120, 57, 0.18, p.ink, -0.68);
+  // 叶面低处有一道向右上挑起的亮折，过叶心后变窄，再在右端翻出。
+  const ridge = [
+    [927, 779],
+    [986, 760],
+    [1046, 751],
+    [1110, 765],
+    [1145, 771],
+    [1186, 758],
+    [1215, 739],
+    [1261, 700],
+    [1298, 680],
+    [1364, 645],
+    [1415, 612],
+    [1455, 601],
+    [1491, 631],
+    [1444, 713],
+    [1125, 897],
+    [982, 854],
+  ];
+  c.save();
+  const edge = contour(ridge);
+  c.strokeStyle = p.light;
+  c.lineWidth = 13;
+  c.globalAlpha = 0.09;
+  c.stroke(edge);
+  c.clip(edge);
+  const light = c.createLinearGradient(1020, 823, 1420, 630);
+  for (const [t, a] of [
+    [0, '00'],
+    [0.2, '42'],
+    [0.45, 'ce'],
+    [0.74, '92'],
+    [1, '27'],
+  ])
+    light.addColorStop(t, p.paper + a);
+  fill(c, edge, light, 1);
+  wash(c, p, 1040, 759, 111, 14, 0.53, p.light, -0.13);
+  wash(c, p, 1355, 674, 88, 24, 0.39, p.light, -0.36);
+  for (const end of [
+    [1044, 844],
+    [1070, 813],
+    [1130, 824],
+    [1162, 825],
+    [1190, 803],
+    [1204, 768],
+    [1239, 753],
+    [1355, 690],
+    [1380, 677],
+    [1401, 654],
+  ]) {
+    const root = end[0] > 1300 ? [1280, 689] : [1215, 739];
+    const mid = mix(root, end, 0.65);
+    mid[1] -= 13;
+    const pts = Array.from({ length: 25 }, (_, j) =>
+      cubic(root, mid, [mid[0], end[1] - 24], end, j / 24),
+    );
+    line(c, pts, 1, p.vein, 0.14);
+    line(
+      c,
+      pts.map(([x, y]) => [x + 1.6, y]),
+      1.15,
+      p.light,
+      0.44,
+    );
+  }
+  c.restore();
+  wash(c, p, 1052, 751, 135, 28, 0.42, p.light, 0.01);
+  wash(c, p, 1144, 771, 62, 15, 0.49, p.light, -0.18);
+  wash(c, p, 1380, 634, 86, 29, 0.48, p.light, -0.38);
+  c.restore();
+  for (let k = 0; k < top.length; k += 5) {
+    const [x, y] = top[k];
+    line(c, top.slice(k, k + 4 + Math.floor(6 * r())), 0.5 + r() * 0.9, p.rim, 0.11 + r() * 0.54);
+    dot(c, x, y, 1 + r() * 1.9, r(), p.vein, r() * 0.22);
+  }
   // 以纸白勾出卷口，厚薄随折面起伏。
   for (let i = 1; i < lip.length; i++) {
     const a = lip[i - 1],
@@ -233,16 +457,21 @@ function curled(c, p, r) {
       ),
     );
     line(c, pts, 1.1 + 1.65 * Math.sin(i * 0.47) ** 2, p.light, 0.77);
+    line(c, pts.slice(0, 17), 1.38, p.rim, 0.38 + r() * 0.37);
   }
-  wash(c, p, 1117, 739, 12, 3, 0.55);
-  dot(c, 1116, 736, 6.3, 3.9, p.light, 0.78, -0.18);
-  dot(c, 1116, 735, 5.4, 2.4, p.ink, 0.38, -0.18);
-  dot(c, 1114, 734, 1.88, 1.2, '#ffffff', 0.98);
-  dot(c, 1129, 736, 1.7, 1, p.light, 0.99);
+  for (const bead of [
+    [1066, 737, 1.14],
+    [1077, 735, 0.26],
+    [1103, 747, 0.74],
+    [1118, 757, 0.38],
+    [1127, 763, 0.81],
+    [1147, 726, 0.39],
+  ])
+    dew(c, p, ...bead);
   grain(c, r);
 }
 
-function pad(c, p, r, x, y, rx, ry, tilt) {
+function pad(c, p, r, x, y, rx, ry, tilt, strength = 1) {
   c.save();
   c.translate(x, y);
   c.rotate(tilt);
@@ -252,17 +481,17 @@ function pad(c, p, r, x, y, rx, ry, tilt) {
     return [rx * Math.cos(a) * k, ry * Math.sin(a) * k];
   });
   const path = contour(rim);
-  fill(c, path, p.paper, 0.83);
-  fill(c, path, p.leaf, 0.18);
+  fill(c, path, p.paper, 0.83 * strength);
+  fill(c, path, p.leaf, 0.18 * strength);
   c.clip(path);
-  wash(c, p, -rx * 0.24, ry * 0.37, rx, ry, 0.39);
+  wash(c, p, -rx * 0.24, ry * 0.37, rx, ry, 0.39 * strength, p.leaf);
   veins(
     c,
     p,
     r,
     [0, ry * 0.22],
     rim.filter((_, i) => i % 3 === 0),
-    0.59,
+    0.59 * strength,
   );
   dot(c, 0, ry * 0.2, 2.3, 1.6, p.light, 0.96);
   c.restore();
@@ -273,14 +502,18 @@ function bud(c, p, r, x, y, s) {
   c.translate(x, y);
   c.scale(s, s);
   // 内瓣浓、外瓣轻，朱色集中在瓣尖。
-  for (const [tx, ty, l, b, shade] of [
-    [-10, -111, -38, 25, 1],
-    [0, -103, -10, 42, 0.8],
-    [-14, -109, -42, 3, 0.91],
-    [-16, -93, -50, -3, 0.62],
-    [10, -84, 1, 46, 0.56],
-    [-8, -80, -31, 32, 0.37],
+  for (const [tx, ty, l, b, shade, open] of [
+    [-7, -116, -38, 30, 1],
+    [4, -107, -14, 43, 0.88],
+    [-14, -102, -43, 6, 0.93],
+    [12, -93, -2, 47, 0.58],
+    [-15, -87, -45, 11, 0.65],
+    [-3, -78, -27, 34, 0.5],
+    [-56, -62, -57, -11, 0.52, true],
+    [-22, -49, -34, 9, 0.37],
+    [4, -47, -18, 23, 0.31],
   ]) {
+    if (open && s < 0.6) continue;
     const edge = (q, t) => cubic([0, 0], [q, -15], [q * 0.84 + tx * 0.31, ty * 0.69], [tx, ty], t);
     const rim = Array.from({ length: 48 }, (_, j) =>
       j <= 24 ? edge(l, j / 24) : edge(b, (48 - j) / 24),
@@ -288,13 +521,14 @@ function bud(c, p, r, x, y, s) {
     const path = contour(rim);
     const g = c.createLinearGradient(tx, ty, 0, 0);
     g.addColorStop(0, p.tip);
-    g.addColorStop(0.23, p.blush);
-    g.addColorStop(0.87, p.silk);
+    g.addColorStop(0.18, p.blush);
+    g.addColorStop(0.61, p.silk);
+    g.addColorStop(1, p.leaf + '88');
     fill(c, path, p.silk, 0.82);
     fill(c, path, g, shade);
     c.strokeStyle = p.tip;
     c.lineWidth = 0.76;
-    c.globalAlpha = 0.34;
+    c.globalAlpha = 0.27;
     c.stroke(path);
     for (let j = 0; j < 18; j++) {
       const q = l + (b - l) * r(),
@@ -340,51 +574,70 @@ function background(c, p, r) {
       depth,
     );
   }
-  const distant = [
-    [1342, 735],
-    [1450, 689],
-    [1521, 655],
-    [1566, 625],
-    [1624, 644],
-    [1690, 675],
-    [1758, 756],
-    [1567, 728],
-  ];
-  leaf(c, p, r, distant, [1581, 746], distant.slice(1, 6), 0.13);
-  wash(c, p, 1591, 731, 216, 46, 0.8, p.paper);
-  for (const [x, y, reach] of [
-    [1276, 869, 86],
-    [1366, 837, 58],
-    [1472, 865, 67],
-    [1152, 821, 68],
+  // 斜光落在近处的几道水脊上，中间照旧留出鱼的游线。
+  for (const [x, y, length, depth] of [
+    [374, 753, 310, 68],
+    [627, 832, 405, 47],
+    [1150, 859, 445, 63],
+    [1410, 898, 215, 31],
   ]) {
-    for (let i = 0; i < 45; i++) {
-      const v = r() * reach;
+    for (let i = 0; i < 135; i++) {
+      const u = (r() - 0.5) * 2,
+        a = x + u * length,
+        b = y + (r() - 0.5) * depth * (1 - u * u);
+      const size = 4 + r() ** 2 * 85;
       dot(
         c,
-        x + r() * 13 - 6 + Math.sin(v * 0.24) * 4,
-        y + v,
-        2 + r() * 11,
-        r() * 2.7,
-        p.ink,
-        (1 - v / reach) * r() * 0.17,
+        a,
+        b,
+        size,
+        r() * 1.9,
+        i % 3 ? p.water : p.glint,
+        r() * (i % 3 ? 0.065 : 0.36),
+        r() * 0.048 - 0.024,
       );
     }
-    for (let j = 1; j <= 4; j++) {
-      c.beginPath();
-      c.ellipse(x, y, 13 * j, 2.6 * j, 0, j * 0.91, j * 0.91 + 4.4);
-      c.lineWidth = r() * 1.72 + 0.49;
-      c.strokeStyle = p.water;
-      c.globalAlpha = 0.12;
-      c.stroke();
+  }
+  for (const [x, y] of [
+    [1286, 887],
+    [1464, 850],
+    [1165, 847],
+    [1366, 859],
+    [235, 817],
+    [863, 809],
+  ]) {
+    for (let j = 0; j < 8; j++) {
+      const start = r() * TAU,
+        radius = 15 + j * (6 + r() * 8);
+      const pts = Array.from({ length: 48 }, (_, i) => {
+        const a = start + i * 0.067;
+        return [
+          x + radius * Math.cos(a),
+          y + 0.158 * radius * Math.sin(a) + 0.7 * noise(i * 0.18, j, 3),
+        ];
+      });
+      line(c, pts, 0.55 + r() * 1.8, p.water, 0.052 + r() * 0.14);
+      line(
+        c,
+        pts.slice(3, 36).map(([a, b]) => [a, b + 1.7]),
+        1.6,
+        p.glint,
+        0.41,
+      );
     }
   }
+  // 辅叶一层在花梗之后，一层贴水，切开主卷叶下方的空白。
+  pad(c, p, r, 1631, 679, 145, 57, -0.13, 0.47);
+  pad(c, p, r, 1398, 793, 160, 55, 0.087, 0.87);
+  pad(c, p, r, 235, 813, 58, 15, 0.02, 0.61);
+  pad(c, p, r, 865, 805, 55, 14, -0.055, 0.55);
+  pad(c, p, r, 955, 871, 61, 17, 0.04, 0.54);
   stem(
     c,
     p,
     r,
     [
-      [1186, 563],
+      [1186, 531],
       [1155, 608],
       [1189, 692],
       [1165, 849],
@@ -392,7 +645,7 @@ function background(c, p, r) {
     2,
     0.73,
   );
-  pad(c, p, r, 1186, 556, 60, 27, 0.04);
+  pad(c, p, r, 1186, 526, 72, 22, 0.04);
   stem(
     c,
     p,
@@ -411,15 +664,15 @@ function background(c, p, r) {
     p,
     r,
     [
-      [1493, 584],
-      [1515, 684],
-      [1470, 857],
-      [1464, 935],
+      [1513, 547],
+      [1532, 672],
+      [1494, 775],
+      [1466, 870],
     ],
     3.6,
     0.95,
   );
-  bud(c, p, r, 1493, 586, 1);
+  bud(c, p, r, 1513, 550, 1.08);
   stem(
     c,
     p,
@@ -434,8 +687,6 @@ function background(c, p, r) {
     0.9,
   );
   bud(c, p, r, 1369, 796, 0.42);
-  pad(c, p, r, 1445, 821, 69, 18, 0.11);
-  pad(c, p, r, 1383, 847, 66, 15, -0.05);
 }
 
 function foreground(c, p, r) {
@@ -455,7 +706,10 @@ function foreground(c, p, r) {
     [1304, 962],
     [888, 1041],
   ];
-  leaf(c, p, r, edge, [817, 974], edge.slice(1, -2), 0.56);
+  c.save();
+  c.translate(-72, 51);
+  leaf(c, p, r, edge, [817, 974], edge.slice(1, -2), 0.49);
+  c.restore();
   wash(c, p, 1060, 913, 218, 49, 0.46, p.paper);
   wash(c, p, 660, 933, 175, 97, 0.48, p.paper);
   grain(c, r);
@@ -469,6 +723,42 @@ function foreground(c, p, r) {
   c.fillRect(440, 811, 890, 146);
 }
 
+// 近景落在视口边缘，超宽屏仍能看到叶缘切入画面。只在底稿上柔化一次。
+function corner(c, p, r) {
+  const rim = [
+    [-134, 163],
+    [-89, 22],
+    [-3, 31],
+    [42, 73],
+    [66, 115],
+    [122, 101],
+    [188, 117],
+    [235, 159],
+    [270, 164],
+    [317, 211],
+    [410, 216],
+    [477, 271],
+    [513, 336],
+    [-107, 383],
+  ];
+  leaf(c, p, r, rim, [60, 317], rim.slice(1, -2), 0.56);
+  const near = [
+    [-108, 278],
+    [-22, 122],
+    [35, 95],
+    [103, 105],
+    [187, 142],
+    [218, 185],
+    [274, 173],
+    [366, 246],
+    [440, 310],
+    [112, 395],
+  ];
+  leaf(c, p, r, near, [120, 308], near.slice(1, -2), 0.64);
+  wash(c, p, 113, 239, 186, 126, 0.38, p.paper);
+  grain(c, r);
+}
+
 export function lotusFishArt(dark) {
   if (cache.has(dark)) return cache.get(dark);
   const layer = (paint, left, top, w, h, scale) => {
@@ -479,8 +769,10 @@ export function lotusFishArt(dark) {
     return { canvas: c.canvas, left, top, w, h };
   };
   const art = {
-    back: layer(background, 0, 455, 1760, 490, 1.25),
-    leaf: layer(curled, 912, 555, 590, 297, 1.65),
+    ...landscape(themes[+dark]),
+    back: layer(background, 0, 400, 1800, 545, 1.25),
+    corner: layer(corner, 0, 0, 520, 290, 0.42),
+    leaf: layer(curled, 904, 480, 628, 378, 1.65),
     front: layer(foreground, 440, 811, 890, 146, 1.25),
   };
   cache.set(dark, art);

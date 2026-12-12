@@ -7,7 +7,15 @@ interface Layer {
   w: number;
   h: number;
 }
-export type LotusFishArt = { back: Layer; leaf: Layer; front: Layer };
+export type LotusFishArt = {
+  back: Layer;
+  leaf: Layer;
+  front: Layer;
+  corner: Layer;
+  west: HTMLCanvasElement;
+  east: HTMLCanvasElement;
+  reflection: HTMLCanvasElement;
+};
 
 // 1672 × 941 画框。鱼、荷叶、触点共用画稿坐标，竖屏取卷叶及其左侧水面。
 export function pondLayout(w: number, h: number) {

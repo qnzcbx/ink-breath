@@ -1,4 +1,5 @@
 import type { InkFonts, InkRuntime } from "../types";
+import { stacked, titleBand } from '../sceneLayout';
 // 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
 const chineseFallback = ['Ma Shan Zheng', 'STXingkai', 'KaiTi', 'Kaiti SC', 'AR PL KaitiM GB'];
@@ -60,9 +61,11 @@ function createGlyph(phrase: string){
   c.clearRect(0,0,env.W,env.H);env.glyphRect=null;env.dirtyGlyph=true;
   const content=[...phrase].filter((s: string)=>s.trim());if(!content.length)return;
   const hasLatin = /\p{Script=Latin}/u.test(phrase);
-  const isVertical=env.state.vertical&&env.W>850&&!hasLatin;env.glyphDirection=isVertical?1:0;
+  const compact = !!env.state.motifKind && stacked(env.W, env.H);
+  const band = compact && env.state.textLayout !== 'top' ? titleBand(env.W, env.H) : undefined;
+  const isVertical=env.state.vertical&&env.W>850&&!compact&&!hasLatin;env.glyphDirection=isVertical?1:0;
   const pond = !!env.pondScene?.lotusRain;
-  const top = env.state.textLayout === 'top' || (pond && !isVertical);
+  const top = env.state.textLayout === 'top' || compact || (pond && !isVertical);
   c.textBaseline='middle';c.textAlign='center';c.fillStyle='white';
   if(isVertical){
     const maxRows=env.H<720?5:7;
@@ -88,7 +91,7 @@ function createGlyph(phrase: string){
     const text = [...phrase.trim()].slice(0, 28).join('');
     const tokens = text.match(/[\p{Script=Latin}0-9]+(?:['’-][\p{Script=Latin}0-9]+)*|[^\p{Script=Latin}0-9]/gu) ?? [];
     const maxWidth = env.W * .78;
-    const maxHeight = top ? env.H * .16 : env.H * .28;
+    const maxHeight = band?.height ?? (top ? env.H * .16 : env.H * .28);
     let size = Math.min(env.W * .092, 74);
     let lines: string[] = [];
     for(let attempt = 0; attempt < 5; attempt++){
@@ -105,7 +108,7 @@ function createGlyph(phrase: string){
       if(lines.length * size * 1.3 <= maxHeight) break;
       size *= maxHeight / (lines.length * size * 1.3);
     }
-    const centerY = env.H * (top ? .14 : .76);
+    const centerY = band?.center ?? env.H * (top ? .14 : .76);
     const step = size * 1.3;
     lines.forEach((line, index) => paint(line, env.W / 2, centerY + (index - (lines.length - 1) / 2) * step, size));
     const width = Math.max(...lines.map(line => measure(line, size)));
@@ -114,9 +117,9 @@ function createGlyph(phrase: string){
     // 先用足顶部横向空间，再在限高内选择尽可能大的字号。
     const chars = content.slice(0, 28);
     const maxWidth = env.W * .78;
-    const maxHeight = env.H * .16;
+    const maxHeight = band?.height ?? env.H * .16;
     function layout(size: number){
-      const cell = Math.max(size, ...chars.map(ch => measure(ch, size))) * 1.15;
+      const cell = Math.max(size, ...chars.map(ch => measure(ch, size))) * (band?.spacing ?? 1.15);
       const columns = Math.max(1, Math.floor(maxWidth / cell));
       return {cell, columns, count:Math.ceil(chars.length / columns)};
     }
@@ -129,7 +132,7 @@ function createGlyph(phrase: string){
     const size = low, {cell, columns} = layout(size);
     const rows: string[][] = [];
     for(let i = 0; i < chars.length; i += columns) rows.push(chars.slice(i, i + columns));
-    const centerY = env.H * (pond && env.W < 640 && env.state.textLayout !== 'top' ? .17 : .14), lineHeight = size * 1.31;
+    const centerY = band?.center ?? env.H * .14, lineHeight = size * 1.31;
     rows.forEach((row, index) => {
       const startX = env.W / 2 - row.length * cell / 2;
       row.forEach((ch, column) => paint(ch, startX + (column + .5) * cell, centerY + (index - (rows.length - 1) / 2) * lineHeight, size));

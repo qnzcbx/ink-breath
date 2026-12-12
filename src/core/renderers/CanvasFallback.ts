@@ -53,7 +53,7 @@ class InkFallback{
   if(env.state.auto&&now-this.last>4300){this.addCloud(Math.random()>.5?.16+Math.random()*.17:.76+Math.random()*.13,.20+Math.random()*.56,.63);this.last=now}
   if(env.state.phrase||env.explicitMotif){let d=(now-env.state.createTime)/1000;env.state.progress=smooth(clamp(d/3.2,0,1));env.state.opacity=clamp(d/.82,0,1);if(d>28)env.state.opacity=lerp(1,.38,clamp((d-28)/22,0,1));if(d>2.8)env.setStatus('字在水中，墨在风里');
    if (!overlay) {
-     c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*.90;c.filter=env.state.dark?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();
+     c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*.90;c.filter=env.state.dark && env.state.motifKind!=='鱼'?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();
    }
    c.save();c.globalAlpha=env.state.opacity*.84;c.filter=env.state.dark?'brightness(0) invert(.88)':'brightness(0)';
    c.beginPath();if(env.glyphDirection>0.5)c.rect(0,0,env.W,env.H*env.state.progress+.1);else c.rect(0,0,env.W*env.state.progress+.1,env.H);c.clip();c.drawImage(env.ctxGlyph,0,0,env.W,env.H);c.restore();

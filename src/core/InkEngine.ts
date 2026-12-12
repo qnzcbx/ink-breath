@@ -1,6 +1,7 @@
 import type { BambooOptions, EngineState, InkEngineOptions, InkFonts, InkRenderer, Motif, Theme, InkConfiguration, InkStats } from './types';
 import { clamp } from './math';
 import { resolveScene } from './SceneResolver';
+import { stacked } from './sceneLayout';
 import { createCalligraphy } from './calligraphy/Calligraphy';
 import { BambooScene } from './motifs/Bamboo';
 import { PlumScene } from './motifs/Plum';
@@ -185,6 +186,7 @@ export class InkEngine {
     const dpr = Math.min(devicePixelRatio || 1, 1.55);
     if (W === this.env.W && H === this.env.H && dpr === this.env.dpr) return;
     Object.assign(this.env, { W, H, dpr });
+    this.root.dataset.layout = stacked(W,H) ? 'stacked' : 'wide';
     for (const [canvas, ctx] of [[this.env.ctxGlyph, this.env.glyphCtx], [this.env.ctxMotif, this.env.motifCtx]] as const) {
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -261,6 +263,7 @@ export class InkEngine {
     this.scene = text;
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
     e.pondScene?.setPhrase(text);
+    this.root.toggleAttribute('data-fish', /[鱼鲤]/.test(text) && !e.pondScene?.hasLotus);
     if (!text) return true;
     if (/鱼|鲤/.test(text)) { this.drawFish(e.motifCtx, this.time * .001); s.motifKind = '鱼'; }
     else if (/[山峰岭岳]/.test(text)) { this.mountain = new MountainScene(e, this.root); s.motifKind = '山'; }
@@ -279,7 +282,7 @@ export class InkEngine {
   }
   private animateMotif(now: number): void {
     const e = this.env;
-    if (e.state.motifKind !== '鱼' || !e.state.motif || (!e.state.phrase && this.motif === 'auto') || now - e.fishLastPaint < 115) return;
+    if (e.state.motifKind !== '鱼' || !e.state.motif || (!e.state.phrase && this.motif === 'auto') || now - e.fishLastPaint < (e.qualityScale < 1 ? 55 : 40)) return;
     e.fishLastPaint = now; e.motifCtx.clearRect(0, 0, e.W, e.H); this.drawFish(e.motifCtx, now * .001); e.dirtyMotif = true;
   }
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {

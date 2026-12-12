@@ -1,5 +1,6 @@
 import type { InkRuntime } from '../types';
 import { clamp, smooth } from '../math';
+import { stacked } from '../sceneLayout';
 import { paintMountain } from './mountainBrush.js';
 import { inkHitMap } from './inkHit';
 
@@ -22,7 +23,9 @@ export class MountainScene {
   constructor(private env: InkRuntime, private root: HTMLElement) {
     const { W, H } = env;
     const { image } = this.art;
-    const scale = this.scale = Math.min(W / (W < 700 ? 880 : 1560), H / 1040) * .96;
+    const scale = this.scale = stacked(W,H)
+      ? Math.min(W / 1040, H * .44 / image.height)
+      : Math.min(W / 1560, H / 1040) * .96;
     this.x = -35 * scale;
     this.y = H - (image.height - 32) * scale;
     env.motifCtx.drawImage(image, this.x, this.y, image.width * scale, image.height * scale);

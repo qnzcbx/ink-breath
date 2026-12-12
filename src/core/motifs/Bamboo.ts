@@ -1,5 +1,6 @@
 import type { BambooOptions, InkRuntime } from '../types';
 import { clamp, motifOpacity } from '../math';
+import { stacked as stackedHome } from '../sceneLayout';
 import { bambooArt, crop, type BambooLeaf } from './bambooArt.js';
 import { inkHitMap } from './inkHit';
 
@@ -31,8 +32,12 @@ function angle(leaf: BambooLeaf, gust: ReturnType<typeof wind>, scale: number) {
 function layout(w: number, h: number, view: View) {
   const mobile = w <= 700;
   if (view === 'home') {
-    const scale = mobile ? Math.min(w / 894, (h * 0.47) / 775) : Math.min(w / 1672, h / 941);
-    return { x: 0, y: h - (mobile ? Math.min(29, h * 0.05) : 0) - (mobile ? 892 : 941) * scale, scale };
+    if (stackedHome(w,h)) {
+      const scale = Math.min(w / (mobile ? 894 : 1190), (h * .38) / crop.height);
+      return { x: 0, y: h - Math.min(29, h * .045) - 892 * scale, scale };
+    }
+    const scale = Math.min(w / 1672, h / 941);
+    return { x: 0, y: h - 941 * scale, scale };
   }
   const top = Math.min(h * 0.2, mobile ? 112 : Math.max(88, h * 0.132));
   const area = h - top - Math.min(h * 0.12, mobile ? 44 : h * 0.09);

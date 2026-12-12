@@ -1,4 +1,5 @@
 import { clamp, smooth } from '../math';
+import { stacked } from '../sceneLayout';
 import type { InkRuntime } from '../types';
 import { bounds, drip, paintLotusRain, waterY } from './lotusRainArt.js';
 
@@ -26,7 +27,7 @@ function acquire(dark: boolean) {
   return job;
 }
 function layout(w: number, h: number) {
-  const narrow = w <= 850 || w / h < 1.08;
+  const narrow = stacked(w,h) || w / h < 1.08;
   const scale = narrow ? Math.min(w / 1010, h / 1550) : Math.min(w / 1580, h / 896);
   const gap = narrow ? Math.min(54, h * 0.076) : 0;
   return { x: w - bounds.width * scale, y: h - gap - bounds.height * scale, scale };

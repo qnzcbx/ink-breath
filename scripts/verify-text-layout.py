@@ -16,7 +16,7 @@ with sync_playwright() as p:
         page.add_init_script(INIT)
         page.goto(args.url + '/scripts/harness.html')
         page.wait_for_function('window.ready')
-        result = page.evaluate('''backend => {
+        result = page.evaluate('''async backend => {
           const host = document.createElement('div');
           host.style.cssText = 'width:1368px;height:900px'; document.body.append(host);
           const e = new Engine({container:host,renderer:backend,quality:'medium',textLayout:'top'});
@@ -69,9 +69,43 @@ with sync_playwright() as p:
             if(!lines.some(line=>line.includes('Stories')))throw Error('English wrap split word');
             english.push({width,lines:[...lines]});ctx.fillText=draw;
           }
+          // 快进跨过旧的 28–50 秒衰减区间，同时读取合成层、独立画布和荷叶实际绘制浓度。
+          const background = {};
+          const drawPond=pond.g.drawImage.bind(pond.g);
+          let leafAlpha=0;
+          pond.g.drawImage=(image,...args)=>{
+            if(image===pond.leafArt[0])leafAlpha=pond.g.globalAlpha;
+            return drawPond(image,...args);
+          };
+          e.resume();
+          for(const name of ['mountain','bamboo','plum','fish','lotus','lotus-rain','lotus-fish']){
+            e.setMotif(name);
+            const layer=host.querySelector('.ink-bamboo,.ink-plum,.ink-lotus-rain');
+            if(layer){
+              for(let i=0;i<1500 && layer.dataset.ready!=='true';i++)
+                await new Promise(resolve=>setTimeout(resolve,20));
+              if(layer.dataset.ready!=='true')throw Error(name+' not ready');
+            }
+            const art=layer?.querySelector('canvas') ?? layer;
+            const values=[];
+            let last=0;
+            for(const seconds of [4,39,60,3600]){
+              opacity=leafAlpha=0;
+              __tick(1,(seconds-last)*1000);last=seconds;
+              const sample=[];
+              if(art)sample.push(+getComputedStyle(art).opacity);
+              if(['mountain','fish','lotus-fish'].includes(name))sample.push(opacity);
+              if(['lotus','lotus-fish'].includes(name))sample.push(leafAlpha);
+              if(!sample.length || sample.some((v,i)=>v<.89 || (values.length && v!==values[0][i])))
+                throw Error(name+' faded at '+seconds+'s: '+sample);
+              if(seconds>=60 && e.env.state.opacity>=1)throw Error('glyph fading disabled');
+              values.push(sample);
+            }
+            background[name]=values;
+          }
           e.destroy();host.remove();
           if(__gpu()||__raf())throw Error('resources leaked');
-          return {backend,fixedTextResets:0,motifOpacityPreserved:true,layouts,english,chinese,gpu:__gpu(),raf:__raf()};
+          return {backend,fixedTextResets:0,motifOpacityPreserved:true,background,layouts,english,chinese,gpu:__gpu(),raf:__raf()};
         }''', backend)
         results.append(result)
         page.close()

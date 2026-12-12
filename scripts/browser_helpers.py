@@ -5,7 +5,7 @@ INIT="""(() => {
  Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  window.requestAnimationFrame=fn=>{raf.set(++id,fn);return id};
  window.cancelAnimationFrame=id=>raf.delete(id);
- window.__tick=(steps=1)=>{for(let i=0;i<steps;i++){now+=340;const list=[...raf.values()];raf.clear();for(const fn of list)fn(now)}return raf.size};
+ window.__tick=(steps=1,ms=340)=>{for(let i=0;i<steps;i++){now+=ms;const list=[...raf.values()];raf.clear();for(const fn of list)fn(now)}return raf.size};
  window.__raf=()=>raf.size;
  const proto=WebGL2RenderingContext.prototype;
  const live=new Map();window.__gpu=()=>[...live.values()].reduce((a,s)=>a+s.size,0);

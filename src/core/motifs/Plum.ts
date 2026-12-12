@@ -1,4 +1,5 @@
 import { motifOpacity } from '../math';
+import { stacked } from '../sceneLayout';
 import type { InkRuntime } from '../types';
 import { inkHitMap } from './inkHit';
 import { crop, paintPlum } from './plumArt.js';
@@ -33,9 +34,9 @@ function acquire(dark: boolean): Job {
 
 function layout(w: number, h: number) {
   const mobile = w <= 700;
-  const portrait = mobile || w / h < 1.04;
+  const portrait = stacked(w, h) || w / h < 1.04;
   const scale = portrait
-    ? Math.min(w / (mobile ? 1020 : 1250), (h * 0.405) / crop.height)
+    ? Math.min(w / (mobile ? 1020 : 1250), (h * 0.38) / crop.height)
     : Math.min(w / 1825, h / 862);
   const bottom = h - (mobile ? Math.min(30, h * 0.04) : 0) - crop.height * scale;
   // 保持 V1 的左下入画和横枝比例。横屏上让上梢从输入区域上方掠过。

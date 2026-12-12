@@ -48,10 +48,12 @@ class InkFallback{
    if(i%19===0&&this.frameNo%4===0){w.save();w.globalAlpha=.022*fade;let radius=13+p.size*11;w.drawImage(this.sprite,p.x-radius,p.y-radius,radius*2,radius*2);w.restore()}
   }
   if(this.frameNo%15===0)this.particles=this.particles.filter((p: any)=>p.age<p.life&&p.x>-90&&p.y>-90&&p.x<env.W+90&&p.y<env.H+90);
-  c.save();c.fillStyle=env.state.dark?'#171c1d':'#f8f6f0';c.fillRect(0,0,env.W,env.H);c.globalAlpha=env.state.dark?.75:.92;c.filter=env.state.dark?'invert(1) blur(1.2px)':'blur(1.2px)';c.drawImage(this.wash,0,0,env.W,env.H);c.filter='none';c.restore();
+  c.save();c.fillStyle=env.state.dark?'#171c1d':'#f8f6f0';c.fillRect(0,0,env.W,env.H);c.globalAlpha=(env.state.dark?.75:.92)*(env.state.motifKind==='竹' ? .5 : 1);c.filter=env.state.dark?'invert(1) blur(1.2px)':'blur(1.2px)';c.drawImage(this.wash,0,0,env.W,env.H);c.filter='none';c.restore();
   if(env.state.auto&&now-this.last>4300){this.addCloud(Math.random()>.5?.16+Math.random()*.17:.76+Math.random()*.13,.20+Math.random()*.56,.63);this.last=now}
   if(env.state.phrase||env.explicitMotif){let d=(now-env.state.createTime)/1000;env.state.progress=smooth(clamp(d/3.2,0,1));env.state.opacity=clamp(d/.82,0,1);if(d>28)env.state.opacity=lerp(1,.38,clamp((d-28)/22,0,1));if(d>2.8)env.setStatus('字在水中，墨在风里');
-   c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*(env.state.motifKind==='竹'?.68:.90);c.filter=env.state.dark?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();
+   if (env.state.motifKind !== '竹') {
+     c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*.90;c.filter=env.state.dark?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();
+   }
    c.save();c.globalAlpha=env.state.opacity*.84;c.filter=env.state.dark?'brightness(0) invert(.88)':'brightness(0)';
    c.beginPath();if(env.glyphDirection>0.5)c.rect(0,0,env.W,env.H*env.state.progress+.1);else c.rect(0,0,env.W*env.state.progress+.1,env.H);c.clip();c.drawImage(env.ctxGlyph,0,0,env.W,env.H);c.restore();
   }

@@ -21,7 +21,7 @@ function create() {
   release();
   if (!host.value) return;
   try {
-    engine = new InkEngine({ container: host.value, theme: props.theme, renderer: props.renderer,
+    engine = new InkEngine({ container: host.value, bamboo: props.bamboo, theme: props.theme, renderer: props.renderer,
       quality: props.quality, interactive: props.interactive, autoInk: props.autoInk, textLayout: props.textLayout, fonts: props.fonts });
     engine.setMotif(props.motif); engine.setText(props.text); running();
     emit('ready', engine);
@@ -41,6 +41,11 @@ watch(() => [props.renderer, props.quality, props.interactive, props.text, props
     if (value[6] !== old[6]) engine.configure({ auto: props.autoInk });
     running();
   }, { flush: 'post' });
+watch(() => props.bamboo, bamboo => {
+  engine?.configure({ bamboo: {
+    view: bamboo?.view, mode: bamboo?.mode, breeze: bamboo?.breeze, reference: bamboo?.reference,
+  } });
+}, { deep: true, flush: 'post' });
 watch(() => props.fonts, fonts => engine?.setFonts(fonts), { deep: true, flush: 'post' });
 onMounted(create);
 onActivated(() => { activated = true; running(); });

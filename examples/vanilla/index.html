@@ -133,12 +133,16 @@
             纵向书法
             <button class="toggle" id="verticalToggle" aria-label="纵向书法" aria-pressed="true" />
           </div>
+          <div class="setting-row bamboo-setting">
+            竹叶微风
+            <button class="toggle" id="breezeToggle" aria-label="竹叶微风" aria-pressed="true"></button>
+          </div>
           <div class="settings-actions">
             <button class="action-btn" id="inkBtn">滴入一滴墨</button>
             <button class="action-btn" id="replayBtn">重现墨字</button>
           </div>
           <div class="set-note">
-            在空白处轻点，会落下一滴墨。划过水面，墨丝会随水流舒散；划过文字，可以将它慢慢拂去。
+            轻点留白落墨，划过水面舒散墨丝，划过文字可将它慢慢拂去。触山起雾，拂竹叶动。
           </div>
           <div class="demo-controls">
             <label>
@@ -177,6 +181,17 @@
                 <option value="full">全屏</option>
                 <option value="small">768 × 560</option>
                 <option value="mobile">400 × 800</option>
+              </select>
+            </label>
+            <label class="bamboo-setting">构图
+              <select id="bambooView">
+                <option value="home">首页</option><option value="study">观竹</option>
+                <option value="close">近观</option><option value="compare">对照</option>
+              </select>
+            </label>
+            <label class="bamboo-setting">画法
+              <select id="bambooMode">
+                <option value="ink">笔墨</option><option value="axis">骨架</option><option value="shape">轮廓</option>
               </select>
             </label>
           </div>

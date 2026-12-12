@@ -8,7 +8,16 @@ export interface InkFonts {
   chinese?: readonly string[];
   latin?: readonly string[];
 }
+export interface BambooOptions {
+  view?: 'home' | 'study' | 'close' | 'compare';
+  mode?: 'ink' | 'axis' | 'shape';
+  /** 控制笔墨模式下的自然微风。触碰反馈由 interactive 控制，二者均遵循系统减少动态效果偏好。 */
+  breeze?: boolean;
+  /** 对照视图的参考图地址。仅在对照时加载。 */
+  reference?: string;
+}
 export interface InkEngineOptions {
+  bamboo?: BambooOptions;
   container: HTMLElement;
   theme?: Theme;
   renderer?: Renderer;
@@ -23,7 +32,7 @@ export interface EngineState {
   density: number; flow: number; phrase: string; progress: number; opacity: number;
   createTime: number; motifCreateTime: number; textLayout: TextLayout; motifKind: string; liveText: string;
 }
-export type InkConfiguration = Partial<Pick<EngineState, 'auto' | 'motif' | 'vertical' | 'density' | 'flow' | 'textLayout'>>;
+export type InkConfiguration = Partial<Pick<EngineState, 'auto' | 'motif' | 'vertical' | 'density' | 'flow' | 'textLayout'>> & { bamboo?: BambooOptions };
 export interface InkStats {
   renderer: 'webgl' | 'canvas'; dimensions: number[]; phrase: string; motif: string;
   lotus: boolean; rain: boolean; progress: number; time: number; paused: boolean; destroyed: boolean;

@@ -1,6 +1,7 @@
-import type { InkFonts, Theme, Motif, Renderer, Quality, TextLayout } from '../main';
+import type { BambooOptions, InkFonts, Theme, Motif, Renderer, Quality, TextLayout } from '../main';
 export interface InkSceneProps {
   text?: string;
+  bamboo?: BambooOptions;
   motif?: Motif;
   theme?: Theme;
   renderer?: Renderer;

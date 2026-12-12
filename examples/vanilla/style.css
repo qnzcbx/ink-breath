@@ -422,6 +422,8 @@ body[data-theme="dark"] .submit {
   pointer-events: none;
 }
 .settings {
+  max-height: calc(100% - 108px);
+  overflow-y: auto;
   position: absolute;
   top: 91px;
   right: clamp(25px, 4.8vw, 86px);
@@ -774,4 +776,12 @@ body[data-theme="dark"] .submit {
   .hero {
     width: calc(100% - 38px);
   }
+}
+
+#stage:not(:has(.ink-bamboo)) .bamboo-setting {
+  display: none;
+}
+#stage:has(.ink-bamboo:not([data-view="home"])) .hero {
+  visibility: hidden;
+  pointer-events: none;
 }

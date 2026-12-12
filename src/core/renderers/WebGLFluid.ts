@@ -43,7 +43,7 @@ class InkFluid{
   this.programs.display=S(`
   uniform sampler2D uDye,uGlyph,uMotif;
   uniform vec2 uResolution;
-  uniform float uTime,uDark,uReveal,uGlyphOpacity,uGlyphDirection,uMotifOpacity;
+  uniform float uTime,uDark,uReveal,uGlyphOpacity,uGlyphDirection,uMotifOpacity,uWash;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 p){return .5*noise(p)+.25*noise(p*2.03)+.125*noise(p*4.11)+.0625*noise(p*8.21);}
@@ -63,7 +63,7 @@ class InkFluid{
     vec2 edgeDist=min(p,1.-p);paper-=(1.-smoothstep(0.,.32,min(edgeDist.x,edgeDist.y)))*(uDark>.5?-.013:.012);
     vec3 inkColor=mix(vec3(.10,.135,.126),vec3(.67,.74,.715),uDark);
     inkColor+=vec3(.018,.01,-.005)*(micro-.5);
-    vec3 color=mix(paper,inkColor,clamp(inkAlpha,0.,.88));
+    vec3 color=mix(paper,inkColor,clamp(inkAlpha,0.,.88)*uWash);
     vec2 glyphDistort=(vec2(n1,n2)-.5)*.0018;
     float glyph=texture(uGlyph,clamp(p+glyphDistort,vec2(0.),vec2(1.))).a;
     float bleed=texture(uGlyph,clamp(p+glyphDistort+vec2(2.8,1.6)/uResolution,vec2(0.),vec2(1.))).a*.075;
@@ -116,7 +116,7 @@ class InkFluid{
   this.use(P.advection,this.dye.write,{uSource:this.tex(this.dye.read,0),uVelocity:this.tex(this.velocity.read,1),uDt:dt,uDissipation:Math.exp(-dt*(.085+(.50-env.state.density)*.09)),uDiffusion:clamp(dt*.10,.001,.017),uTexel:this.dyeTex});this.dye.swap();
   let age=(time-env.state.createTime)/1000;
   if(env.state.phrase||env.explicitMotif){env.state.progress=clamp(age/3.2,0,1);env.state.progress=smooth(env.state.progress);env.state.opacity=clamp(age/.82,0,1);if(age>28)env.state.opacity=lerp(1,.38,clamp((age-28)/22,0,1));if(age>2.8)env.setStatus('字在水中，墨在风里')}
-  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uMotifOpacity:env.state.motif?motifOpacity((time-env.state.motifCreateTime)/1000)*(env.state.motifKind==='竹'?.70:.94):0});
+  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uWash:env.state.motifKind==='竹' ? .22 : 1,uMotifOpacity:env.state.motif && env.state.motifKind !== '竹' ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
   if(env.state.auto&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}
  }
  dispose(){let gl=this.gl;if(!gl)return;

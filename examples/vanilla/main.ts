@@ -1,12 +1,25 @@
 import './style.css';
-import { InkEngine, type Renderer, type Quality, type Motif } from '../../src/main';
+import { InkEngine, type Renderer, type Quality, type Motif, type BambooOptions } from '../../src/main';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const host = $('stage'), input = $<HTMLInputElement>('phrase');
 let ink: InkEngine, dark = false, composing = false, waitText = 0, toastTimer = 0;
+// 参考图只属于演示页。发布包和普通首页都不请求它。
+const [reference] = Object.values(import.meta.glob<string>('../../tasks/assets/*静夜早安.png', {
+  eager: true, query: '?url', import: 'default',
+}));
+if (!reference) document.querySelector('#bambooView option[value="compare"]')?.remove();
+function bambooSettings(): BambooOptions {
+  return {
+    view: $<HTMLSelectElement>('bambooView').value as BambooOptions['view'],
+    mode: $<HTMLSelectElement>('bambooMode').value as BambooOptions['mode'],
+    breeze: $('breezeToggle').getAttribute('aria-pressed') === 'true',
+    reference,
+  };
+}
 function mount() {
   ink?.destroy();
-  ink = new InkEngine({ container: host, theme: dark ? 'dark' : 'light',
+  ink = new InkEngine({ container: host, bamboo: bambooSettings(), theme: dark ? 'dark' : 'light',
     renderer: $<HTMLSelectElement>('renderer').value as Renderer,
     quality: $<HTMLSelectElement>('quality').value as Quality });
   syncSettings(); ink.setMotif($<HTMLSelectElement>('motif').value as Motif);
@@ -45,6 +58,14 @@ $('settingsBtn').onclick = () => { const show = $('settings').classList.toggle('
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('settings').classList.remove('show'); $('settingsBtn').setAttribute('aria-expanded', 'false'); input.blur(); } });
 for (const id of ['density', 'flow']) $<HTMLInputElement>(id).oninput = () => { $(id + 'Val').textContent = $<HTMLInputElement>(id).value + '%'; syncSettings(); };
 for (const id of ['autoToggle', 'motifToggle', 'verticalToggle']) $(id).onclick = () => { $(id).setAttribute('aria-pressed', String($(id).getAttribute('aria-pressed') !== 'true')); syncSettings(); };
+for (const id of ['bambooView', 'bambooMode']) {
+  $(id).onchange = () => ink.configure({ bamboo: bambooSettings() });
+}
+$('breezeToggle').onclick = () => {
+  const button = $('breezeToggle');
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  ink.configure({ bamboo: bambooSettings() });
+};
 $('clearBtn').onclick = () => { clearTimeout(waitText); ink.clear(); input.value = ''; notify('水面澄明，万物归于静'); };
 $('inkBtn').onclick = () => { ink.dropInk(.17 + Math.random() * .65, .2 + Math.random() * .62, 1.1); notify('一滴墨，落入水中'); };
 $('replayBtn').onclick = submit;

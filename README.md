@@ -65,6 +65,7 @@ pnpm dev
 | --- | --- |
 | `text` | 要显示的文字，默认空字符串 |
 | `motif` | `auto`、`none`、`mountain`、`bamboo`、`fish`、`lotus`、`rain`、`lotus-fish`，默认 `auto` |
+| `bamboo` | 可选的竹景参数，见下方 `BambooOptions` |
 | `theme` | `light` 或 `dark`，默认 `light` |
 | `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
 | `quality` | `auto`、`low`、`medium` 或 `high`，默认 `auto` |
@@ -77,6 +78,29 @@ pnpm dev
 组件会触发 `ready`、`status` 和 `error` 事件。可通过 `InkSceneHandle` 类型的模板 ref 调用 `clear()` 和 `dropInk(x?, y?)`。
 
 组件卸载时会释放引擎，`KeepAlive` 失活时暂停、激活时恢复。更改 `renderer`、`quality` 或 `interactive` 会重建引擎。
+
+### 山与竹的触碰反馈
+
+开启 `interactive` 时，轻点或划过山体会泛起一缕薄雾，约两秒后散去。触碰竹景会带动附近的叶片短暂偏转，竹竿和主枝保持稳定。雾与叶动都不擦除背景，即使未输入文字，显式指定的山、竹也能响应。划过书法仍可拂去文字，轻点留白仍可落墨。
+
+### 竹影入窗
+
+选择 `bamboo` 或在自动模式下输入“竹影入窗”即可显示竹景。Vanilla 示例的设置面板会在竹景出现后显示构图、画法与微风开关。
+
+```vue
+<InkScene motif="bamboo" text="竹影入窗" :bamboo="{ view: 'home', mode: 'ink', breeze: true }" />
+```
+
+Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.configure({ bamboo: { breeze: false } })` 单独关闭微风。Vue 替换整个对象时省略的字段恢复默认值。
+
+| 字段 | 行为 |
+| --- | --- |
+| `view` | 默认 `home`，按容器尺寸在左侧或下方留出竹景。独立视图 `study`、`close`、`compare` 分别用于观竹、近观、对照，宿主可自行隐藏前景内容 |
+| `mode` | 默认 `ink`，另有 `axis` 骨架和 `shape` 轮廓 |
+| `breeze` | 默认 `true`。控制笔墨模式下的自然微风，关闭后仍可触碰叶片。系统开启减少动态效果时叶片保持静止 |
+| `reference` | 对照时加载的原稿地址，按 V3 的 1672 × 941 画幅裁出左侧竹景。省略时对照回退为观竹 |
+
+竹景使用 V3 的控制点与程序笔刷。缓存的静态墨稿由各实例共享，叶片摆动、山雾和主题由各自的引擎管理。调用 `pause()`、隐藏页面或使组件失活会暂停动画。
 
 ### 框架无关 Core
 

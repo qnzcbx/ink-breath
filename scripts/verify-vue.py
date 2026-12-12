@@ -87,9 +87,18 @@ with sync_playwright() as p:
         page.evaluate("document.querySelector('[data-testid=host]').style.cssText='width:500px;height:350px'")
         page.wait_for_function("consumer.instances.get('main').stats.dimensions[0]===500",polling=50)
         assert stats(page)['dimensions']==[500,350]
+        # 同一引擎在骨架与笔墨间切换，独立观竹可与默认首页实例并存。
+        page.evaluate("window.bambooEngine=consumer.instances.get('main')")
+        update(page,motif='bamboo',bamboo={'mode':'axis','view':'study'})
+        page.wait_for_selector('.ink-bamboo[data-mode=axis][data-ready=true]',state='attached')
+        update(page,bamboo={'mode':'ink','view':'close','breeze':False})
+        page.wait_for_selector('.ink-bamboo[data-view=close][data-ready=true]',state='attached')
+        assert page.evaluate("bambooEngine===consumer.instances.get('main') && __raf()===1")
         # 第二实例来自同一个安装包；销毁主实例后仍保持自身时钟及场景。
         toggle(page,'secondary',True);tick(page,2)
         assert page.evaluate('__raf()')==2 and page.evaluate('__observers()')==2
+        assert page.locator('.ink-bamboo[data-view=home]').count()==1
+        assert page.locator('.ink-bamboo[data-view=close]').count()==1
         secondary_before=page.evaluate("consumer.instances.get('secondary').stats")
         assert secondary_before['motif']=='竹' and secondary_before['renderer']=='canvas'
         toggle(page,'mounted',False);tick(page,2)
@@ -103,7 +112,7 @@ with sync_playwright() as p:
         assert page.evaluate('__raf()')==page.evaluate('__observers()')==page.evaluate('__gpu()')==page.evaluate('__listeners()')==0
         assert page.evaluate("document.body.getAttribute('style')===bodyBefore && document.documentElement.getAttribute('style')===htmlBefore")
         assert not errors,errors
-        results['functional'].append({'backend':backend,'passed':True,'gpuAtSteadyState':gpu,'remainingRAF':0,'remainingGPU':0,'remainingObservers':0,'remainingSignalListeners':0,'checks':['props batch reuses instance','text/motif/theme/autoInk','status forwarding','overlay clicks (interactive off/on)','active','KeepAlive','visibility','controlled rebuild','expose clear/drop','container resize','multi-instance isolation','8 repeated mounts','no global styles','no browser errors']})
+        results['functional'].append({'backend':backend,'passed':True,'gpuAtSteadyState':gpu,'remainingRAF':0,'remainingGPU':0,'remainingObservers':0,'remainingSignalListeners':0,'checks':['props batch reuses instance','text/motif/theme/autoInk','status forwarding','overlay clicks (interactive off/on)','active','KeepAlive','visibility','controlled rebuild','expose clear/drop','container resize','bamboo modes','multi-instance isolation','8 repeated mounts','no global styles','no browser errors']})
         print('Vue lifecycle',backend,'passed',flush=True);page.close()
 
     # 禁用 WebGL 时 auto 降级；强制 webgl 则 error，之后可恢复。
@@ -119,6 +128,8 @@ with sync_playwright() as p:
     page.close()
 
     cases=[('idle',{'motif':'none','text':''}),('lotus-fish',{'motif':'lotus-fish','text':''}),('mountain',{'motif':'auto','text':'山有清风'}),('bamboo',{'motif':'auto','text':'竹影入窗'}),('glyph',{'motif':'none','text':'心有所念'}),('dark',{'motif':'lotus-fish','text':'鱼戏莲叶','theme':'dark'})]
+    if os.getenv('INK_BAMBOO_ONLY') == '1':
+        cases = [(name, values) for name, values in cases if name == 'bamboo']
     for backend in ['webgl','canvas']:
         for width,height in [(1440,900),(768,560),(400,800)]:
             for name,values in cases:

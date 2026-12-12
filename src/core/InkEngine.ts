@@ -1,8 +1,9 @@
-import type { EngineState, InkEngineOptions, InkFonts, InkRenderer, Motif, Theme, InkConfiguration, InkStats } from './types';
+import type { BambooOptions, EngineState, InkEngineOptions, InkFonts, InkRenderer, Motif, Theme, InkConfiguration, InkStats } from './types';
 import { clamp } from './math';
 import { resolveScene } from './SceneResolver';
 import { createCalligraphy } from './calligraphy/Calligraphy';
-import { createOtherMotifs } from './motifs/OtherMotifs';
+import { BambooScene } from './motifs/Bamboo';
+import { MountainScene } from './motifs/Mountain';
 import { createFish } from './motifs/Fish';
 import { createPond } from './motifs/LotusPond';
 import { createFluid } from './renderers/WebGLFluid';
@@ -51,10 +52,12 @@ export class InkEngine {
   private last = 0;
   private time = 0;
   private pointer: { x: number; y: number; at: number } | null = null;
-  private down: { x: number; y: number; at: number } | null = null;
+  private down: { x: number; y: number; at: number; onScenery: boolean } | null = null;
   private glyphRevision = 0;
   private calligraphy;
-  private other;
+  private bamboo?: BambooScene;
+  private mountain?: MountainScene;
+  private bambooOptions: BambooOptions;
   private drawFish;
   private env;
   private readonly releasePosition: () => void;
@@ -94,7 +97,7 @@ export class InkEngine {
     });
     this.host.prepend(this.root);
     this.calligraphy = createCalligraphy(this.env, options.fonts);
-    this.other = createOtherMotifs(this.env);
+    this.bambooOptions = { ...options.bamboo };
     this.drawFish = createFish(this.env);
     this.resize();
     this.env.pondScene = createPond(this.env);
@@ -151,13 +154,21 @@ export class InkEngine {
   }
   setTheme(theme: Theme): void {
     if (this.disposed) return;
-    this.env.state.dark = theme === 'dark';
+    if (this.env.state.dark !== (theme === 'dark')) {
+      this.env.state.dark = theme === 'dark';
+      this.bamboo?.configure(this.bambooOptions, this.time);
+    }
     this.env.pondCanvas.style.filter = theme === 'dark' ? 'invert(.90) grayscale(1)' : '';
   }
   // 可选画法控制，用于忠实保留原 Demo 的浓度、流动和书法开关。
   configure(settings: InkConfiguration): void {
     if (this.disposed) return;
-    Object.assign(this.env.state, settings);
+    const { bamboo, ...general } = settings;
+    Object.assign(this.env.state, general);
+    if (bamboo) {
+      this.bambooOptions = { ...this.bambooOptions, ...bamboo };
+      this.bamboo?.configure(this.bambooOptions, this.time);
+    }
     this.env.state.density = clamp(this.env.state.density, .2, 1);
     this.env.state.flow = clamp(this.env.state.flow, 0, 1);
     if (settings.vertical !== undefined || settings.textLayout !== undefined) this.calligraphy.createGlyph(this.env.state.phrase);
@@ -195,6 +206,8 @@ export class InkEngine {
   destroy(): void {
     if (this.disposed) return;
     this.disposed = true; this.stop(); this.abort.abort(); this.observer.disconnect();
+    this.bamboo?.destroy(); this.bamboo = undefined;
+    this.mountain?.destroy(); this.mountain = undefined;
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
     this.env.pondScene?.rings.splice(0); this.env.pondScene?.drops.splice(0); this.env.pondScene?.falling.splice(0);
     if (this.env.pondScene) {
@@ -216,22 +229,37 @@ export class InkEngine {
     this.raf = 0;
     if (this.disposed || this.paused || document.hidden) return;
     const elapsed = Math.max(0, now - this.last); this.last = now; this.time += elapsed;
-    this.env.pondScene?.frame(this.time);
-    this.renderer.step(Math.min(elapsed / 1000, .032), this.time);
+    this.bamboo?.frame(this.time);
+    this.mountain?.frame(this.time);
+    // 独立观竹时背景被纸面遮住，保留流体缓冲，回到首页再继续。
+    if (!this.bamboo?.standalone) {
+      this.env.pondScene?.frame(this.time);
+      this.renderer.step(Math.min(elapsed / 1000, .032), this.time);
+    }
     this.raf = requestAnimationFrame(this.frame);
   };
   private createMotif(force = false): boolean {
     const e = this.env, s = e.state, text = s.motif && !this.cleared ? resolveScene(s.phrase, this.motif) : '';
     // 固定意象不随输入重置涟漪、雨滴或显现进度；尺寸变化仍需重绘。
     if (!force && text === this.scene) return false;
-    if (text !== this.scene) s.motifCreateTime = this.time;
+    this.mountain?.destroy();
+    this.mountain = undefined;
+    if (text !== this.scene) {
+      s.motifCreateTime = this.time;
+      this.bamboo?.destroy();
+      this.bamboo = undefined;
+    }
     this.scene = text;
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
     e.pondScene?.setPhrase(text);
     if (!text) return true;
     if (/鱼|鲤/.test(text)) { this.drawFish(e.motifCtx, this.time * .001); s.motifKind = '鱼'; }
-    else if (/[山峰岭岳]/.test(text)) { this.other.drawMountain(e.motifCtx); s.motifKind = '山'; }
-    else if (/[竹林]/.test(text)) { this.other.drawBamboo(e.motifCtx); s.motifKind = '竹'; }
+    else if (/[山峰岭岳]/.test(text)) { this.mountain = new MountainScene(e, this.root); s.motifKind = '山'; }
+    else if (/[竹林]/.test(text)) {
+      s.motifKind = '竹';
+      this.bamboo ??= new BambooScene(e, this.root);
+      this.bamboo.configure(this.bambooOptions, this.time);
+    }
     else if (e.pondScene?.active) s.motifKind = e.pondScene.hasLotus ? '荷' : '雨';
     return true;
   }
@@ -240,17 +268,17 @@ export class InkEngine {
     if (e.state.motifKind !== '鱼' || !e.state.motif || (!e.state.phrase && this.motif === 'auto') || now - e.fishLastPaint < 115) return;
     e.fishLastPaint = now; e.motifCtx.clearRect(0, 0, e.W, e.H); this.drawFish(e.motifCtx, now * .001); e.dirtyMotif = true;
   }
-  private erase(x: number, y: number, radius: number): void {
+  private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
+    return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time) ?? false;
+  }
+  private eraseGlyph(x: number, y: number, radius: number): void {
     const e = this.env;
     if (!e.state.phrase) return;
-    if (e.state.motifKind === '鱼') e.fishPointer = { x, y, t: this.time * .001 };
     const c = e.glyphCtx, g = c.createRadialGradient(x, y, 2, x, y, radius);
     g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(.45, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    for (const ctx of e.state.motifKind && !['鱼', '荷', '雨'].includes(e.state.motifKind) ? [c, e.motifCtx] : [c]) {
-      ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = g;
-      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2); ctx.restore();
-    }
-    e.dirtyGlyph = e.dirtyMotif = true;
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = g;
+    c.fillRect(x - radius, y - radius, radius * 2, radius * 2); c.restore();
+    e.dirtyGlyph = true;
   }
   private bindEvents(interactive: boolean): void {
     const signal = this.abort.signal;
@@ -267,11 +295,17 @@ export class InkEngine {
     const blocked = (event: PointerEvent) => this.disposed || this.paused || document.hidden || (event.target instanceof Element && !!event.target.closest('button,input,select,textarea,a,[data-ink-ignore],.settings,.searchbox'));
     this.host.addEventListener('pointerdown', event => {
       if (blocked(event)) return;
-      this.down = this.pointer = point(event); this.env.pondScene?.hit(this.down.x, this.down.y, 8, 9);
+      const p = point(event);
+      this.pointer = p;
+      this.down = { ...p, onScenery: this.hitScenery(p.x, p.y) };
+      if (!this.bamboo?.standalone) this.env.pondScene?.hit(p.x, p.y, 8, 9);
     }, { signal });
     this.host.addEventListener('pointerup', event => {
       const p = point(event);
-      if (!blocked(event) && this.down && Math.hypot(p.x - this.down.x, p.y - this.down.y) < 7 && p.at - this.down.at < 500) this.dropInk(p.x / this.env.W, p.y / this.env.H, .52);
+      if (!blocked(event) && !this.bamboo?.standalone && this.down && !this.down.onScenery &&
+          Math.hypot(p.x - this.down.x, p.y - this.down.y) < 7 && p.at - this.down.at < 500) {
+        this.dropInk(p.x / this.env.W, p.y / this.env.H, .52);
+      }
       this.pointer = this.down = null;
     }, { signal });
     this.host.addEventListener('pointermove', event => {
@@ -279,10 +313,14 @@ export class InkEngine {
       const p = point(event), old = this.pointer;
       if (old) {
         const dx = p.x - old.x, dy = p.y - old.y, dist = Math.hypot(dx, dy);
-        if (dist > 1.2) {
-          this.renderer.disturbance(p.x / this.env.W, 1 - p.y / this.env.H, dx, dy, !!this.down);
+        const onScenery = dist > 0 && this.hitScenery(p.x, p.y, dx, dy);
+        if (dist > 1.2 && !this.bamboo?.standalone) {
+          if (!onScenery) this.renderer.disturbance(p.x / this.env.W, 1 - p.y / this.env.H, dx, dy, !!this.down);
           this.env.pondScene?.hit(p.x, p.y, dx, dy);
-          if (dist > 4) this.erase(p.x, p.y, clamp(34 + dist * .8, 44, 92));
+          if (dist > 4) {
+            if (this.env.state.motifKind === '鱼') this.env.fishPointer = { x: p.x, y: p.y, t: this.time * .001 };
+            this.eraseGlyph(p.x, p.y, clamp(34 + dist * .8, 44, 92));
+          }
         }
       }
       this.pointer = p;

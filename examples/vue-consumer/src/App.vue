@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, reactive, nextTick } from 'vue';
 import { InkScene, type InkSceneHandle } from 'ink-breath/vue';
-import type { InkEngine, Motif, Theme, Renderer, Quality } from 'ink-breath';
+import type { BambooOptions, InkEngine, Motif, Theme, Renderer, Quality } from 'ink-breath';
 
 const settings = reactive({ text: '', motif: 'lotus-fish' as Motif, theme: 'light' as Theme,
+  bamboo: { mode: 'ink', view: 'home', breeze: true } as BambooOptions,
   renderer: 'auto' as Renderer, quality: 'medium' as Quality, interactive: false, autoInk: true, active: true });
 const mounted = ref(true), cached = ref(true), local = ref(false), secondary = ref(false);
 const scene = ref<InkSceneHandle>();
@@ -36,6 +37,11 @@ if (new URLSearchParams(location.search).has('test')) Object.assign(window, {
       <p class="kicker">INK BREATH / VUE CONSUMER</p><h1>一池墨色，独立装入 Vue。</h1>
       <label>书法文字 <input v-model="settings.text" placeholder="写下心中所念"></label>
       <label>意象 <select v-model="settings.motif"><option>auto</option><option>none</option><option>lotus-fish</option><option>fish</option><option>lotus</option><option>rain</option><option>mountain</option><option>bamboo</option></select></label>
+      <template v-if="settings.motif === 'bamboo'">
+        <label>构图 <select v-model="settings.bamboo.view"><option value="home">首页</option><option value="study">观竹</option><option value="close">近观</option></select></label>
+        <label>画法 <select v-model="settings.bamboo.mode"><option value="ink">笔墨</option><option value="axis">骨架</option><option value="shape">轮廓</option></select></label>
+        <label><input v-model="settings.bamboo.breeze" type="checkbox">竹叶微风</label>
+      </template>
       <label>渲染 <select v-model="settings.renderer"><option>auto</option><option>webgl</option><option>canvas</option></select></label>
       <label>质量 <select v-model="settings.quality"><option>medium</option><option>high</option><option>low</option><option>auto</option></select></label>
       <div class="actions">

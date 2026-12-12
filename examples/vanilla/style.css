@@ -804,6 +804,14 @@ body[data-theme="dark"] .submit {
 #stage:has([data-layout="wide"][data-fish]) .hero {
   top: 36%;
 }
+#stage:has([data-layout="wide"][data-lotus-fish]) .hero {
+  top: 36%;
+  width: min(775px, 49%);
+  row-gap: 10px;
+}
+#stage:has([data-layout="wide"][data-lotus-fish]) .examples {
+  margin-top: 12px;
+}
 #stage:has([data-layout="stacked"]) {
   container: compact-stage / size;
 }

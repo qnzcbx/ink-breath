@@ -67,7 +67,7 @@ with sync_playwright() as p:
     page.wait_for_selector(READY, state='attached')
     assert page.evaluate("""() => {
       b.setMotif('auto');b.setText('鱼戏莲叶');
-      if(b.stats.motif!=='鱼'||!b.env.pondCanvas.style.filter.includes('invert'))return false;
+      if(b.stats.motif!=='鱼'||!b.env.pondScene.lotusFish||b.env.pondCanvas.style.filter)return false;
       b.setText('荷叶听雨');b.configure({motif:false});
       if(document.querySelector('.ink-lotus-rain'))return false;
       b.configure({motif:true});b.clear();b.destroy();

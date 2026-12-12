@@ -47,6 +47,7 @@ export interface InkRenderer {
 
 export interface PondScene {
   lotusRain?: import('./motifs/LotusRain').LotusRainScene;
+  lotusFish?: import('./motifs/PondComposition').LotusFishArt;
   active: boolean; hasLotus: boolean; hasRain: boolean; hasFish: boolean;
   leafArt: HTMLCanvasElement[]; flowerArt: HTMLCanvasElement;
   rings: unknown[]; drops: unknown[]; falling: unknown[];

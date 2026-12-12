@@ -2,7 +2,7 @@ import type { InkRuntime } from '../types';
 import { clamp } from '../math';
 import { stacked } from '../sceneLayout';
 import { bankArt, duckweedArt, paintFish, type FishPose } from './fishArt.js';
-import { usesPortraitLotusFish } from './PondComposition';
+import { pondLayout } from './PondComposition';
 
 type Swimmer = Pick<FishPose, 'pattern' | 'seed' | 'alpha' | 'angle' | 'bend'> & {
   x: number;
@@ -80,42 +80,50 @@ function shoal(w: number, h: number) {
   return { x, y, scale, fish: school };
 }
 
-// 组合意象沿用原来的鱼数、中心、转角与荷叶前后次序。短尾适配原画幅。
-function lotusSchool(env: InkRuntime) {
-  const { W, H } = env,
-    portrait = usesPortraitLotusFish(env),
-    small = W < 740;
-  const scale = portrait
-    ? Math.min(W / 1100, H / 1900)
-    : small
-      ? Math.min(W / 690, H / 980, 0.73)
-      : Math.min(W / 1450, H / 920, 1.05);
-  const x = W * (portrait ? 0.195 : 0.08),
-    y = H * (portrait ? 0.861 : small ? 0.66 : 0.59);
-  const locations = portrait
-    ? [[0, 0, 1.25, 0.3, 0.34]]
-    : small
-      ? [
-          [112, 210, 0.9, -0.56, -0.74],
-          [246, 182, 0.78, 0.16, 0.28],
-        ]
-      : [
-          [262, 188, 1.18, 1.7, -1.2],
-          [760, 150, 0.92, 0.3, 0.36],
-        ];
-  const fish = locations.map(
-    ([x, y, s, rot, bend], i): Swimmer => ({
-      ...school[portrait ? 1 : 2 - i],
-      x,
-      y,
-      scale: s * 0.64,
-      angle: Math.PI / 2 + rot - bend / 2,
-      bend,
-      alpha: portrait ? 0.6 : small ? (i ? 0.62 : 0.74) : i ? 0.88 : 0.95,
+// 以吻端为锚点。小鱼绕卷叶走一圈，沿途的弦方向决定头部朝向与身体的弯度。
+function lotusSchool(env: InkRuntime, time: number) {
+  const view = pondLayout(env.W, env.H);
+  const { portrait, phone } = view;
+  const fish: Swimmer[] = [];
+  if (!phone)
+    fish.push({
+      ...school[2],
+      x: portrait ? 1054 : 476,
+      y: portrait ? 463 : 680,
+      scale: portrait ? 0.73 : 0.71,
+      angle: 3.79,
+      bend: -1.19,
+      alpha: 0.82,
+    });
+  // 手机保留斜向上游的中鱼，吻端避开试写行，尾部留给下方穿叶的小鱼。
+  if (!portrait || phone)
+    fish.push({
+      ...school[1],
       pattern: 'ink',
-    }),
-  );
-  return { x, y, scale, fish };
+      x: phone ? 970 : 781,
+      y: phone ? clamp((env.H * 0.61 - view.y) / view.scale, 220, 330) : 541,
+      scale: phone ? 0.71 : 0.51,
+      angle: 1.82,
+      bend: 0.55,
+      alpha: 0.75,
+    });
+  const phase = time * 0.22 - 1.16;
+  const rx = portrait ? 182 : 155,
+    ry = portrait ? 96 : 72;
+  const heading = (q: number) => Math.atan2(-ry * Math.sin(q), -rx * Math.cos(q));
+  const angle = heading(phase - 0.12);
+  const turn = heading(phase - 1.04) - angle;
+  fish.push({
+    ...school[0],
+    pattern: 'ink',
+    x: (phone ? 905 : 951) + rx * Math.sin(phase),
+    y: (phone ? 726 : 747) - ry * Math.cos(phase),
+    scale: portrait ? 0.43 : 0.375,
+    angle,
+    bend: Math.atan2(Math.sin(turn), Math.cos(turn)),
+    alpha: 0.69,
+  });
+  return { ...view, fish };
 }
 
 export function createFish(env: InkRuntime) {
@@ -125,7 +133,7 @@ export function createFish(env: InkRuntime) {
   return function drawFish(c: CanvasRenderingContext2D, time = 0) {
     const { W, H, fishPointer, state } = env;
     const pond = !!env.pondScene?.hasLotus;
-    const view = pond ? lotusSchool(env) : shoal(W, H);
+    const view = pond ? lotusSchool(env, time - state.motifCreateTime / 1000) : shoal(W, H);
     const phone = !pond && view.fish.length === 2;
     const { x, y, scale } = view;
     const dt = clamp(time - last, 0, 0.12);
@@ -149,9 +157,11 @@ export function createFish(env: InkRuntime) {
     for (const f of view.fish) {
       const sec = time + f.phase;
       const driftX = pond
-        ? Math.sin(sec * 0.22) * 6
+        ? Math.sin(sec * 0.22) * (f.seed === 13 ? 0 : 32)
         : Math.sin(sec * 0.22 * f.rate) * (phone ? 25 : f.seed === 13 ? -66 : 49);
-      const driftY = pond ? Math.cos(sec * 0.27) * 5 : Math.cos(sec * 0.27 * f.rate) * 17;
+      const driftY = pond
+        ? Math.cos(sec * 0.27) * (f.seed === 13 ? 0 : 15)
+        : Math.cos(sec * 0.27 * f.rate) * 17;
       const px = f.x + driftX,
         py = f.y + driftY;
       const dx = x + px * scale - fishPointer.x,
@@ -185,7 +195,7 @@ export function createFish(env: InkRuntime) {
       c.restore();
     }
     c.restore();
-    const top = Math.max(0, pond ? y - 235 * scale : y + 315 * scale);
+    const top = Math.max(0, pond ? y + 260 * scale : y + 315 * scale);
     env.motifRect = { x: Math.max(0, x), y: top, w: Math.min(W, 1500 * scale), h: H - top };
   };
 }

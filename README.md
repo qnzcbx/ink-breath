@@ -112,11 +112,19 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 
 ### 鱼游浅底
 
-在 [Vanilla 首页](http://127.0.0.1:5173/examples/vanilla/) 点「鱼游浅底」，或通过 `ink.setMotif('fish')`、`<InkScene motif="fish" text="鱼游浅底" />` 固定游鱼。桌面以一尾浓墨主鱼带两尾小锦鲤，左岸点水草，浮萍散在水面两侧。宽度不超过 600px 的竖屏只画两尾，放大鱼身、隐去水草并保留右下角的浮萍。「鱼戏莲叶」沿用原有鱼数和荷叶位置，共用鱼体与鳍的画法。
+在 [Vanilla 首页](http://127.0.0.1:5173/examples/vanilla/) 点「鱼游浅底」，或通过 `ink.setMotif('fish')`、`<InkScene motif="fish" text="鱼游浅底" />` 固定游鱼。桌面以一尾浓墨主鱼带两尾小锦鲤，左岸点水草，浮萍散在水面两侧。宽度不超过 600px 的竖屏只画两尾，放大鱼身、隐去水草并保留右下角的浮萍。
 
 鱼的中轴按弧长分成 96 段。每段沿切线前进，截面从吻端和肩腹渐次收至尾柄。墨斑、飞白和细小沉墨只生成一次，绘制时按弧长和离轴距离跟随鱼身。胸鳍从鳃后划开，尾鳍两叶埋入尾柄，末梢的摆动略迟于躯干。水草与浮萍分别缓存明暗两版，Canvas 和 WebGL 都保留墨色和朱砂的区别。
 
 构图参考项目的「墨息鱼游浅底」画稿。留白取意于[八大山人的鱼石题材](https://www.metmuseum.org/art/collection/search/41491)和[北京画院介绍的齐白石《鱼》](https://www.bjaa.com.cn/news.html?clg=9&hcs=1&news=3269)。三尾的疏密关系也参考了[李苦禅《三鱼图》《游鱼图》图录](https://www.sohu.com/a/206709528_167639)。场景由程序绘制，运行时不加载参考图。
+
+### 鱼戏莲叶
+
+首页点「鱼戏莲叶」，或使用 `ink.setMotif('lotus-fish')`、`<InkScene motif="lotus-fish" text="鱼戏莲叶" interactive />`。这组鱼与「鱼游浅底」共用中轴、鳍和指针避让。鱼头略重，尾部以淡墨收笔。小鱼会潜到卷叶下方，再从低垂的叶尖旁游出。触碰卷叶会让叶面轻轻回弹，水面泛起涟漪。
+
+桌面留三尾鱼，竖屏平板和手机留两尾。宽度不超过 600px 的竖屏优先保留中间斜向上游的鱼和穿过卷叶的小鱼。鱼、卷叶与触点共用 `PondComposition.ts` 的画稿坐标。明暗主题分别缓存远景、卷叶和前景。入场与涟漪结束后，荷层停止重绘，游鱼继续活动。参考画稿只用于构图，鱼和荷景均由程序绘制。
+
+运行 `node scripts/build-lotus-fish.mjs` 生成可离线打开的 `artifacts/lotus-fish.html`，默认显示「鱼戏莲叶」。运行 `python scripts/verify-lotus-fish.py` 通过 Playwright 检查离线加载、场景切换、荷叶触碰和明暗主题。各尺寸截图及穿叶过程保存在 `test-results/pond/`。
 
 ### 小屏题字
 

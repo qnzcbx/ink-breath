@@ -263,6 +263,7 @@ export class InkEngine {
     this.scene = text;
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
     e.pondScene?.setPhrase(text);
+    this.root.toggleAttribute('data-lotus-fish', !!e.pondScene?.lotusFish);
     this.root.toggleAttribute('data-fish', /[鱼鲤]/.test(text) && !e.pondScene?.hasLotus);
     if (!text) return true;
     if (/鱼|鲤/.test(text)) { this.drawFish(e.motifCtx, this.time * .001); s.motifKind = '鱼'; }

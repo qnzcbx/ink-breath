@@ -2,6 +2,7 @@ import { clamp, cubic, mix, noise, randomFor, TAU } from './plumModel.js';
 import { leaves, openFlower, budPetals, drip, waterY } from './lotusRainModel.js';
 
 export { drip, waterY };
+export { surface, contour, line, dot, stem, mist };
 export const bounds = { width: 1821, height: 864 };
 const palettes = [
   {

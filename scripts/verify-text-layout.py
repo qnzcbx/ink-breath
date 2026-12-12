@@ -74,7 +74,7 @@ with sync_playwright() as p:
           const drawPond=pond.g.drawImage.bind(pond.g);
           let leafAlpha=0;
           pond.g.drawImage=(image,...args)=>{
-            if(image===pond.leafArt[0])leafAlpha=pond.g.globalAlpha;
+            if(image===(pond.lotusFish?.leaf.canvas ?? pond.leafArt[0]))leafAlpha=pond.g.globalAlpha;
             return drawPond(image,...args);
           };
           e.resume();
@@ -89,9 +89,12 @@ with sync_playwright() as p:
             const art=layer?.querySelector('canvas') ?? layer;
             const values=[];
             let last=0;
+            leafAlpha=0;
             for(const seconds of [4,39,60,3600]){
-              opacity=leafAlpha=0;
+              opacity=0;
+              if(!pond.settled)leafAlpha=0;
               __tick(1,(seconds-last)*1000);last=seconds;
+              if(name==='lotus-fish' && !pond.settled)throw Error('idle lotus repainted');
               const sample=[];
               if(art)sample.push(+getComputedStyle(art).opacity);
               if(['mountain','fish','lotus-fish'].includes(name))sample.push(opacity);

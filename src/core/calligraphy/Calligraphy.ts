@@ -64,7 +64,7 @@ function createGlyph(phrase: string){
   const compact = !!env.state.motifKind && stacked(env.W, env.H);
   const band = compact && env.state.textLayout !== 'top' ? titleBand(env.W, env.H) : undefined;
   const isVertical=env.state.vertical&&env.W>850&&!compact&&!hasLatin;env.glyphDirection=isVertical?1:0;
-  const pond = !!env.pondScene?.lotusRain;
+  const pond = !!(env.pondScene?.lotusRain || env.pondScene?.lotusFish);
   const top = env.state.textLayout === 'top' || compact || (pond && !isVertical);
   c.textBaseline='middle';c.textAlign='center';c.fillStyle='white';
   if(isVertical){

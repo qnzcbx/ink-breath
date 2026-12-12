@@ -1,15 +1,17 @@
 import type { InkRuntime } from "../types";
 // 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
-import { usesPortraitLotusFish } from "./PondComposition";
+import { pondLayout, type LotusFishArt } from "./PondComposition";
+import { lotusFishArt } from "./lotusFishArt.js";
 import { LotusRainScene } from "./LotusRain";
 
-// 以 1450 × 900 桌面画面上的荷组为基准，竖屏只缩放并平移整组。
-const reference = { width: 1450, height: 900, right: 1320, bottom: 962 };
+
 
 export function createPond(env: InkRuntime) {
 class InkPond {
   lotusRain?: LotusRainScene;
+  lotusFish?: LotusFishArt;
+  settled = false;
  declare canvas: any;
  declare g: any;
  declare active: boolean;
@@ -225,9 +227,11 @@ class InkPond {
     }
     c.restore();return a;
   }
-  resize(){const D=Math.min(devicePixelRatio||1,1.5);this.canvas.width=Math.round(env.W*D);this.canvas.height=Math.round(env.H*D);this.g.setTransform(D,0,0,D,0,0);}
+  resize(){this.settled=false;const D=Math.min(devicePixelRatio||1,1.5);this.canvas.width=Math.round(env.W*D);this.canvas.height=Math.round(env.H*D);this.g.setTransform(D,0,0,D,0,0);}
   configureTheme(){
-    this.canvas.style.filter=env.state.dark && !this.lotusRain ? 'invert(.90) grayscale(1)' : '';
+    this.settled=false;
+    this.lotusFish = this.hasLotus && this.hasFish && !this.hasRain ? lotusFishArt(env.state.dark) : undefined;
+    this.canvas.style.filter=env.state.dark && !this.lotusRain && !this.lotusFish ? 'invert(.90) grayscale(1)' : '';
     this.lotusRain?.configure();
   }
   setPhrase(phrase: string){
@@ -248,26 +252,40 @@ class InkPond {
   }
   hit(x: number,y: number,dx: number=0,dy: number=0){if(!this.active)return;
     if(this.lotusRain)return this.lotusRain.hit(x,y);
+    if(this.lotusFish){
+      this.settled=false;
+      const view = pondLayout(env.W,env.H).lotus;
+      const u=(x-view.x)/view.scale, v=(y-view.y)/view.scale;
+      if(Math.hypot((u-1205)/244, (v-705+(u-1205)*.29)/95)<1)
+        this.leaves[0].vel+=clamp(dx*.002+dy*.003,-.07,.07);
+      if(v>535 && Math.hypot(dx,dy)>7 && this.rings.length<9)this.addRing(x,y,.23);
+      return;
+    }
     for(let leaf of this.leaves){let p=this.pos(leaf),dist=Math.hypot((x-p.x)/1.25,(y-p.y)/.65);
       if(dist<190*p.s){leaf.vel+=clamp(dx*.0035+dy*.0025,-.14,.14);if(Math.hypot(dx,dy)>7&&Math.random()<.20)this.addRing(x,y,.29)}}
     if(this.hasRain&&Math.hypot(dx,dy)>10&&Math.random()<.15)this.addRing(x,y,.20);
   }
   pos(leaf: InkPond['leaves'][number]) {
-    const portrait = usesPortraitLotusFish(env);
-    const position = this.point(leaf.x, leaf.y, portrait);
-    return { ...position, s: leaf.s * this.scale(portrait) };
+    return { x:env.W*leaf.x, y:env.H*leaf.y, s:leaf.s*this.scale() };
   }
-  scale(portrait: boolean) {
-    return portrait ? Math.min(env.W * .88 / 565, env.H * .34 / 370)
-      : clamp(Math.min(env.W / reference.width, env.H / reference.height), .46, 1.13);
+  scale() {
+    return clamp(Math.min(env.W / 1450, env.H / 900), .46, 1.13);
   }
-  point(x: number, y: number, portrait: boolean, offsetX = 0, offsetY = 0) {
-    if (!portrait) return { x: env.W * x + offsetX, y: env.H * y + offsetY };
-    const scale = this.scale(true);
-    return {
-      x: env.W * .99 + (reference.width * x + offsetX - reference.right) * scale,
-      y: env.H * .997 + (reference.height * y + offsetY - reference.bottom) * scale,
-    };
+  drawLotusFish(c: CanvasRenderingContext2D, art: LotusFishArt) {
+    const {x,y,scale}=pondLayout(env.W,env.H).lotus;
+    const paint=({canvas,left,top,w,h}:typeof art.leaf)=>c.drawImage(canvas,left,top,w,h);
+    c.save();
+    c.translate(x,y);
+    c.scale(scale,scale);
+    paint(art.back);
+    c.save();
+    c.translate(1244,793);
+    c.rotate(this.leaves[0].kick*.29);
+    c.translate(-1244,-793);
+    paint(art.leaf);
+    c.restore();
+    paint(art.front);
+    c.restore();
   }
   addRing(x: number,y: number,alpha: number=.3){this.rings.push({x,y,age:0,life:1.6+Math.random()*.8,alpha});if(this.rings.length>55)this.rings.shift()}
   makeDrop(now: number){const l=this.leaves[(Math.random()*.2+Math.random()*.8)*this.leaves.length|0]||this.leaves[0];const p=this.pos(l);this.drops.push({leaf:l,t:0,speed:.19+Math.random()*.22,offset:(Math.random()-.5)*95,size:1.9+Math.random()*2.3,drop:false});this.nextDrop=now+780+Math.random()*1800;}
@@ -293,12 +311,10 @@ class InkPond {
   }
   flower(c: CanvasRenderingContext2D,t: number){
     // 主花苞保留，另添一朵低位次花，形成一高一低的荷组。
-    const portrait = usesPortraitLotusFish(env);
-    const narrow = !portrait && env.W < 740;
-    const sc = this.scale(portrait) * .76;
-    const anchorX = narrow ? .82 : .875, anchorY = narrow ? .76 : .775;
-    const { x, y } = this.point(anchorX, anchorY, portrait);
-    const bud = this.point(anchorX, anchorY, portrait, narrow ? -86 : -118, narrow ? 128 : 122);
+    const narrow = env.W < 740;
+    const sc = this.scale() * .76;
+    const x = env.W * (narrow ? .82 : .875), y = env.H * (narrow ? .76 : .775);
+    const bud = {x:x-(narrow?86:118), y:y+(narrow?128:122)};
     const wind = Math.sin(t*.44+.7)*.025;
     c.save();c.translate(x,y);c.rotate(wind);c.scale(sc,sc);
     c.beginPath();c.moveTo(0,2);c.bezierCurveTo(-9,88,9,171,-12,307);
@@ -328,6 +344,8 @@ class InkPond {
   }
   frame(now: number){if(now-this.last<30)return;
     if(this.lotusRain)return this.lotusRain.frame(this.g,now);
+    // 游鱼由下方的意象层单独驱动。荷景稳定后保留整层像素，触碰、换色或取景时再重画。
+    if(this.lotusFish && this.settled && !this.rings.length)return;
     let dt=Math.min((now-this.last)/1000,.055);this.last=now;
     const c=this.g;c.clearRect(0,0,env.W,env.H);if(!this.active||!env.state.motif)return;
     const age=(env.state.phrase||env.explicitMotif)?(now-env.state.motifCreateTime)/1000:0;
@@ -338,11 +356,19 @@ class InkPond {
       for(let i=0;i<this.leaves.length;i++){
         let l=this.leaves[i];l.vel-=l.kick*.034;l.vel*=.89;l.kick=clamp(l.kick+l.vel,-.13,.13);
       }
-      // 先小叶，再主花，再右侧卷叶，最后主叶，形成花与三叶的层次。
-      this.leaf(c,this.leaves[2],t,2);
-      this.flower(c,t);
-      this.leaf(c,this.leaves[1],t,1);
-      this.leaf(c,this.leaves[0],t,0);
+      if(this.lotusFish) {
+        const leaf = this.leaves[0];
+        this.settled = reveal === 1 && !this.rings.length && Math.abs(leaf.kick)+Math.abs(leaf.vel)<.0005;
+        if(this.settled) leaf.kick=leaf.vel=0;
+        this.drawLotusFish(c,this.lotusFish);
+      }
+      else {
+        // 先小叶，再主花，再右侧卷叶，最后主叶，形成花与三叶的层次。
+        this.leaf(c,this.leaves[2],t,2);
+        this.flower(c,t);
+        this.leaf(c,this.leaves[1],t,1);
+        this.leaf(c,this.leaves[0],t,0);
+      }
       if(this.hasRain&&now>this.nextDrop){this.makeDrop(now)}
       for(let i=this.drops.length-1;i>=0;i--){let d=this.drops[i],p=this.pos(d.leaf);d.t+=dt*d.speed;
         let x=p.x+(d.offset*.50+d.t*87)*p.s,y=p.y+(-23+43*d.t+3*Math.sin(d.t*8))*p.s;

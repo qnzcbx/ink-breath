@@ -35,7 +35,10 @@ with sync_playwright() as p:
                 print('open',renderer,case,side,flush=True);page.goto(BASE+path)
                 page.evaluate('document.fonts.ready')
                 if case=='dark':page.locator('#themeBtn').evaluate("el=>el.click()")
+                if case=='idle' and side=='demo':page.evaluate("document.querySelector('#clearBtn').click();document.querySelector('#toast').classList.remove('show')")
                 if text:page.locator(f'.example[data-phrase="{text}"]').evaluate("el=>el.click()")
+                if case=='lotus-rain' and side=='demo':
+                    page.wait_for_selector('.ink-lotus-rain[data-ready=true]',state='attached')
                 tick(page,12)
                 # 证明验收的路径确实使用目标后端。
                 actual=page.evaluate("""() => {
@@ -79,6 +82,13 @@ with sync_playwright() as p:
         assert page.evaluate('a.stats.motif')=='' and not page.evaluate('a.stats.lotus')
         page.evaluate("a.setText('重现')");assert page.evaluate('a.stats.lotus')
         page.evaluate("a.setMotif('auto');a.setText('荷叶听雨')");tick(page,12)
+        page.wait_for_selector('.ink-lotus-rain[data-ready=true]',state='attached')
+        assert page.evaluate('a.stats.rain && a.stats.lotus')
+        page.evaluate("a.env.pondScene.hit(430,465,10,10)")
+        assert page.evaluate('a.env.pondScene.lotusRain.rings.length')>0
+        page.evaluate("a.setTheme('dark')")
+        assert page.evaluate("!a.env.pondCanvas.style.filter")
+        page.evaluate("a.setTheme('light');a.setText('细雨')");tick(page,12)
         assert page.evaluate('a.env.pondScene.rings.length')>0
         # 原画法的字形擦除、荷叶弹性和指针投墨确实进入画布。
         page.evaluate("a.setText('山有清风')");tick(page,12)
@@ -88,7 +98,7 @@ with sync_playwright() as p:
         for i in range(9):
             page.mouse.move(box['x']+3+r['x']+r['w']*i/8,box['y']+3+r['y']+r['h']/2,steps=5)
         assert alpha()<before
-        page.evaluate("a.setText('荷叶听雨')");tick(page,12)
+        page.evaluate("a.setText('荷叶')");tick(page,12)
         page.mouse.move(box['x']+3+768*.748-20,box['y']+3+560*.862)
         page.mouse.move(box['x']+3+768*.748+20,box['y']+3+560*.862,steps=4)
         assert page.evaluate('a.env.pondScene.leaves[0].vel')!=0

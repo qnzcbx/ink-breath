@@ -1,5 +1,5 @@
 import type { InkRuntime } from "../types";
-// 从 ink-breath-v4.4.html 忠实提取；实例依赖由 env 注入。
+// 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
 import { usesPortraitLotusFish } from "./PondComposition";
 export function createFish(env: InkRuntime) {

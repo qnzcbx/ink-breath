@@ -1,13 +1,15 @@
 import type { InkRuntime } from "../types";
-// 从 ink-breath-v4.4.html 忠实提取；实例依赖由 env 注入。
+// 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
 import { usesPortraitLotusFish } from "./PondComposition";
+import { LotusRainScene } from "./LotusRain";
 
 // 以 1450 × 900 桌面画面上的荷组为基准，竖屏只缩放并平移整组。
 const reference = { width: 1450, height: 900, right: 1320, bottom: 962 };
 
 export function createPond(env: InkRuntime) {
 class InkPond {
+  lotusRain?: LotusRainScene;
  declare canvas: any;
  declare g: any;
  declare active: boolean;
@@ -224,15 +226,28 @@ class InkPond {
     c.restore();return a;
   }
   resize(){const D=Math.min(devicePixelRatio||1,1.5);this.canvas.width=Math.round(env.W*D);this.canvas.height=Math.round(env.H*D);this.g.setTransform(D,0,0,D,0,0);}
+  configureTheme(){
+    this.canvas.style.filter=env.state.dark && !this.lotusRain ? 'invert(.90) grayscale(1)' : '';
+    this.lotusRain?.configure();
+  }
   setPhrase(phrase: string){
     const hasLotus=/荷|莲|池|塘/.test(phrase),hasRain=/雨|烟雨|霖|潇潇/.test(phrase),hasFish=/鱼|鲤/.test(phrase);
     this.hasLotus=hasLotus;this.hasRain=hasRain;this.hasFish=hasFish;
     this.active=hasLotus||hasRain;
+    if(hasLotus && hasRain && !hasFish && !/[山峰岭岳竹林]/.test(phrase)){
+      this.lotusRain ??= new LotusRainScene(env);
+    }else if(this.lotusRain){
+      this.lotusRain.destroy();
+      this.lotusRain=undefined;
+      this.g.clearRect(0,0,env.W,env.H);
+    }
+    this.configureTheme();
     this.rings.length=0;this.drops.length=0;this.falling.length=0;
     this.nextDrop=0;this.nextFall=0;
     if(!this.active)this.g.clearRect(0,0,env.W,env.H);
   }
   hit(x: number,y: number,dx: number=0,dy: number=0){if(!this.active)return;
+    if(this.lotusRain)return this.lotusRain.hit(x,y);
     for(let leaf of this.leaves){let p=this.pos(leaf),dist=Math.hypot((x-p.x)/1.25,(y-p.y)/.65);
       if(dist<190*p.s){leaf.vel+=clamp(dx*.0035+dy*.0025,-.14,.14);if(Math.hypot(dx,dy)>7&&Math.random()<.20)this.addRing(x,y,.29)}}
     if(this.hasRain&&Math.hypot(dx,dy)>10&&Math.random()<.15)this.addRing(x,y,.20);
@@ -312,6 +327,7 @@ class InkPond {
     c.restore();
   }
   frame(now: number){if(now-this.last<30)return;
+    if(this.lotusRain)return this.lotusRain.frame(this.g,now);
     let dt=Math.min((now-this.last)/1000,.055);this.last=now;
     const c=this.g;c.clearRect(0,0,env.W,env.H);if(!this.active||!env.state.motif)return;
     const age=(env.state.phrase||env.explicitMotif)?(now-env.state.motifCreateTime)/1000:0;

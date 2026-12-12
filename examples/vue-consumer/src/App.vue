@@ -36,7 +36,7 @@ if (new URLSearchParams(location.search).has('test')) Object.assign(window, {
     <section class="controls">
       <p class="kicker">INK BREATH / VUE CONSUMER</p><h1>一池墨色，独立装入 Vue。</h1>
       <label>书法文字 <input v-model="settings.text" placeholder="写下心中所念"></label>
-      <label>意象 <select v-model="settings.motif"><option>auto</option><option>none</option><option>lotus-fish</option><option>fish</option><option>lotus</option><option>rain</option><option>mountain</option><option>bamboo</option><option>plum</option></select></label>
+      <label>意象 <select v-model="settings.motif"><option>auto</option><option>none</option><option>lotus-fish</option><option>lotus-rain</option><option>fish</option><option>lotus</option><option>rain</option><option>mountain</option><option>bamboo</option><option>plum</option></select></label>
       <template v-if="settings.motif === 'bamboo'">
         <label>构图 <select v-model="settings.bamboo.view"><option value="home">首页</option><option value="study">观竹</option><option value="close">近观</option></select></label>
         <label>画法 <select v-model="settings.bamboo.mode"><option value="ink">笔墨</option><option value="axis">骨架</option><option value="shape">轮廓</option></select></label>

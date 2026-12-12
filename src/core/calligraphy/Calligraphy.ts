@@ -1,5 +1,5 @@
 import type { InkFonts, InkRuntime } from "../types";
-// 从 ink-breath-v4.4.html 忠实提取；实例依赖由 env 注入。
+// 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
 const chineseFallback = ['Ma Shan Zheng', 'STXingkai', 'KaiTi', 'Kaiti SC', 'AR PL KaitiM GB'];
 const latinFallback = ['Allura'];
@@ -61,17 +61,20 @@ function createGlyph(phrase: string){
   const content=[...phrase].filter((s: string)=>s.trim());if(!content.length)return;
   const hasLatin = /\p{Script=Latin}/u.test(phrase);
   const isVertical=env.state.vertical&&env.W>850&&!hasLatin;env.glyphDirection=isVertical?1:0;
-  const top = env.state.textLayout === 'top';
+  const pond = !!env.pondScene?.lotusRain;
+  const top = env.state.textLayout === 'top' || (pond && !isVertical);
   c.textBaseline='middle';c.textAlign='center';c.fillStyle='white';
   if(isVertical){
     const maxRows=env.H<720?5:7;
     const groups=[];for(let i=0;i<Math.min(24,content.length);i+=maxRows)groups.push(content.slice(i,i+maxRows));
-    const fs=top
+    const fs=pond
+      ? Math.min(top?74:96, env.W*.055/(1+(groups.length-1)*1.4), env.H*(top?.34:.45)/(Math.min(maxRows,content.length)*1.2))
+      : top
       ? Math.min(74, env.H * .34 / (Math.min(maxRows,content.length) * 1.2))
       : clamp(Math.min(98,env.H/(Math.min(maxRows,content.length)+2.0)*.95),48,98);
     const step=fs*1.20;
-    const centerY = top ? env.H * .22 : env.H*(/[荷莲池塘雨]/.test(phrase)?.42:.58);
-    const firstX= env.W>1370?env.W*.79:env.W*.855,cols=groups.length;
+    const centerY = top ? env.H * .22 : pond ? env.H*.3 : env.H*(/[荷莲池塘雨]/.test(phrase)?.42:.58);
+    const firstX= pond || env.W>1370 ? env.W*.79:env.W*.855,cols=groups.length;
     const left=firstX-(cols-1)*step*1.17;
     groups.forEach((group: string[],k: number)=>{let x=firstX-k*step*1.17;let height=group.length*step;let start=centerY-height*.5;
       group.forEach((ch: string,i: number)=>{
@@ -126,7 +129,7 @@ function createGlyph(phrase: string){
     const size = low, {cell, columns} = layout(size);
     const rows: string[][] = [];
     for(let i = 0; i < chars.length; i += columns) rows.push(chars.slice(i, i + columns));
-    const centerY = env.H * .14, lineHeight = size * 1.31;
+    const centerY = env.H * (pond && env.W < 640 && env.state.textLayout !== 'top' ? .17 : .14), lineHeight = size * 1.31;
     rows.forEach((row, index) => {
       const startX = env.W / 2 - row.length * cell / 2;
       row.forEach((ch, column) => paint(ch, startX + (column + .5) * cell, centerY + (index - (rows.length - 1) / 2) * lineHeight, size));

@@ -757,6 +757,33 @@ body[data-theme="dark"] .submit {
     content: none;
   }
 }
+#stage:has(.ink-lotus-rain) {
+  container: lotus-stage / size;
+}
+#stage:has(.ink-lotus-rain) .hero {
+  row-gap: clamp(4px, 1.5cqh, 14px);
+}
+#stage:has(.ink-lotus-rain) .examples {
+  margin-top: 12px;
+}
+#stage:has(.ink-lotus-rain) .example {
+  color: var(--ink);
+  opacity: .82;
+}
+@container lotus-stage (min-width: 851px) {
+  #stage:has(.ink-lotus-rain) .hero {
+    top: 34%;
+    width: min(820px, 49%);
+  }
+  #stage:has(.ink-lotus-rain) .examples {
+    font-size: clamp(11px, 1.75cqw, 14px);
+  }
+}
+@container lotus-stage (max-width: 850px) {
+  #stage:has(.ink-lotus-rain) .hero {
+    top: 41%;
+  }
+}
 #stage:has(.ink-plum) {
   container: plum-stage / size;
 }

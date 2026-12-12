@@ -6,5 +6,5 @@ export function resolveScene(text: string, motif: Motif): string {
     if (text.includes('梅') && !/[鱼鲤山峰岭岳竹荷莲池塘雨烟霖潇]/.test(text)) return '梅';
     return text;
   }
-  return { none: '', mountain: '山', bamboo: '竹', plum: '梅', fish: '鱼', lotus: '荷', rain: '雨', 'lotus-fish': '鱼荷' }[motif];
+  return { none: '', mountain: '山', bamboo: '竹', plum: '梅', fish: '鱼', lotus: '荷', rain: '雨', 'lotus-fish': '鱼荷', 'lotus-rain': '荷雨' }[motif];
 }

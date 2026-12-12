@@ -64,7 +64,7 @@ pnpm dev
 | 属性 | 行为与默认值 |
 | --- | --- |
 | `text` | 要显示的文字，默认空字符串 |
-| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`fish`、`lotus`、`rain`、`lotus-fish`，默认 `auto` |
+| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`fish`、`lotus`、`rain`、`lotus-fish`、`lotus-rain`，默认 `auto` |
 | `bamboo` | 可选的竹景参数，见下方 `BambooOptions` |
 | `theme` | `light` 或 `dark`，默认 `light` |
 | `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
@@ -107,6 +107,18 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 点击首页的「梅枝映雪」试写词，或在自动模式输入「梅花」「寒梅」「梅林」等含梅的题句。只写「雪」不会触发梅景。同时出现山、竹、鱼、荷或雨等明确意象时，沿用这些意象的优先级。需要指定梅景时，Vue 使用 `<InkScene motif="plum" text="疏影横斜" />`，Core 调用 `ink.setMotif('plum')`，也可留空题句。
 
 墨梅沿用 V1 的枝干、花瓣和笔刷模型。明暗主题各自生成并缓存一张透明画稿，实例共享底稿，尺寸变化时按容器重新取景。梅枝与花朵保持静止，指针不会擦去它们。留白仍可落墨，书法可拂去。切换意象、清空或销毁会移除梅景图层。
+
+### 荷叶听雨
+
+运行 `pnpm dev --port 5194`，打开 [Vanilla 首页](http://127.0.0.1:5194/examples/vanilla/) 即可预览。原生示例默认填入「荷叶听雨」。自动识别也支持「莲塘细雨」等同时写到荷塘和雨的题句。只写荷、只写雨或选择「鱼戏莲叶」仍沿用各自的画法。
+
+```vue
+<InkScene motif="lotus-rain" text="荷叶听雨" theme="light" />
+```
+
+Core 可调用 `ink.setMotif('lotus-rain')` 固定荷景，题字可以更换或留空。桌面在右侧落款，窄屏在顶部横排。卷叶、花瓣、淡墨水气和水面碎笔由 Canvas 生成，明暗主题分别缓存。参考图只用于推敲构图和浓淡，运行时无需加载图片。叶尖蓄水后滴落，指针拂过水面也会激起浅纹。开启系统的减少动态效果后，细雨、露珠和涟漪保持静止。
+
+画稿控制点在 `src/core/motifs/lotusRainModel.js`，笔刷和分层合成在 `lotusRainArt.js`，取景、缓存和雨滴时序在 `LotusRain.ts`。保留开发服务器运行，执行 `python scripts/verify-lotus-rain.py` 可检查多实例、主题切换、减少动态效果和首页留白，截图写入 `test-results/lotus-rain/`。
 
 ### 框架无关 Core
 

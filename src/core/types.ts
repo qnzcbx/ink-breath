@@ -2,7 +2,7 @@ export type Theme = 'light' | 'dark';
 export type Renderer = 'auto' | 'webgl' | 'canvas';
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 export type TextLayout = 'original' | 'top';
-export type Motif = 'auto' | 'none' | 'mountain' | 'bamboo' | 'plum' | 'fish' | 'lotus' | 'rain' | 'lotus-fish';
+export type Motif = 'auto' | 'none' | 'mountain' | 'bamboo' | 'plum' | 'fish' | 'lotus' | 'rain' | 'lotus-fish' | 'lotus-rain';
 /** 按优先级指定字体 family，未命中时继续使用现有回退。 */
 export interface InkFonts {
   chinese?: readonly string[];
@@ -46,6 +46,7 @@ export interface InkRenderer {
 }
 
 export interface PondScene {
+  lotusRain?: import('./motifs/LotusRain').LotusRainScene;
   active: boolean; hasLotus: boolean; hasRain: boolean; hasFish: boolean;
   leafArt: HTMLCanvasElement[]; flowerArt: HTMLCanvasElement;
   rings: unknown[]; drops: unknown[]; falling: unknown[];

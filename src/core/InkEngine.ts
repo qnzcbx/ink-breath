@@ -143,8 +143,8 @@ export class InkEngine {
     const s = this.env.state;
     s.phrase = [...text.trim()].slice(0, 28).join(''); s.createTime = this.time;
     s.progress = s.opacity = 0;
-    this.refreshTextFont();
     const sceneChanged = this.createMotif();
+    this.refreshTextFont();
     this.env.setStatus(s.phrase ? '笔墨正在凝聚' : '墨色正在呼吸');
     if (s.phrase) { this.renderer.addEventInk(.80, .50); if (sceneChanged && s.motifKind) this.renderer.addEventInk(.25, .73); }
   }
@@ -152,7 +152,8 @@ export class InkEngine {
     if (this.disposed) return;
     this.cleared = false;
     this.motif = motif; this.env.explicitMotif = motif !== 'auto' && motif !== 'none';
-    this.env.state.createTime = this.time; this.createMotif();
+    this.env.state.createTime = this.time;
+    if (this.createMotif()) this.calligraphy.createGlyph(this.env.state.phrase);
   }
   setTheme(theme: Theme): void {
     if (this.disposed) return;
@@ -161,7 +162,7 @@ export class InkEngine {
       this.bamboo?.configure(this.bambooOptions, this.time);
       this.plum?.configure(this.time);
     }
-    this.env.pondCanvas.style.filter = theme === 'dark' ? 'invert(.90) grayscale(1)' : '';
+    this.env.pondScene?.configureTheme();
   }
   // 可选画法控制，用于忠实保留原 Demo 的浓度、流动和书法开关。
   configure(settings: InkConfiguration): void {
@@ -174,8 +175,8 @@ export class InkEngine {
     }
     this.env.state.density = clamp(this.env.state.density, .2, 1);
     this.env.state.flow = clamp(this.env.state.flow, 0, 1);
-    if (settings.vertical !== undefined || settings.textLayout !== undefined) this.calligraphy.createGlyph(this.env.state.phrase);
-    if (settings.motif !== undefined) this.createMotif();
+    const changed = settings.motif !== undefined && this.createMotif();
+    if (changed || settings.vertical !== undefined || settings.textLayout !== undefined) this.calligraphy.createGlyph(this.env.state.phrase);
   }
   resize(): void {
     if (this.disposed) return;
@@ -215,6 +216,7 @@ export class InkEngine {
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
     this.env.pondScene?.rings.splice(0); this.env.pondScene?.drops.splice(0); this.env.pondScene?.falling.splice(0);
     if (this.env.pondScene) {
+      this.env.pondScene.lotusRain?.destroy();
       for (const c of [...this.env.pondScene.leafArt, this.env.pondScene.flowerArt]) c.width = c.height = 0;
     }
     this.env.pondScene = null;

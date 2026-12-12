@@ -136,13 +136,6 @@ input,
   align-items: center;
   gap: 23px;
 }
-.issue {
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  color: var(--muted);
-  white-space: nowrap;
-  margin-top: 13px;
-}
 .tool-btn {
   width: 39px;
   height: 39px;
@@ -179,24 +172,6 @@ input,
   align-items: center;
   text-align: center;
   z-index: 4;
-}
-.eyebrow {
-  font-family: Georgia, "Noto Serif SC", serif;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.39em;
-  white-space: nowrap;
-  margin-bottom: 26px;
-  opacity: 0.94;
-}
-.eyebrow .tiny-diamond {
-  display: inline-block;
-  width: 4px;
-  height: 4px;
-  transform: rotate(45deg);
-  background: var(--red);
-  opacity: 0.75;
-  margin: 0 15px 3px 6px;
 }
 h1 {
   margin: 0;
@@ -601,9 +576,6 @@ body[data-theme="dark"] .submit {
 .fade-in {
   animation: enter 0.85s both var(--ease);
 }
-.hero .eyebrow {
-  animation-delay: 0.15s;
-}
 .hero h1 {
   animation-delay: 0.25s;
 }
@@ -647,9 +619,6 @@ body[data-theme="dark"] .submit {
   .brand-en {
     font-size: 7px;
   }
-  .header-right .issue {
-    display: none;
-  }
   .header {
     left: 22px;
     right: 22px;
@@ -657,11 +626,6 @@ body[data-theme="dark"] .submit {
   .hero {
     top: 43%;
     width: calc(100vw - 38px);
-  }
-  .eyebrow {
-    font-size: 9px;
-    letter-spacing: 0.21em;
-    margin-bottom: 17px;
   }
   h1 {
     font-size: clamp(25px, 6.4vw, 34px);
@@ -771,6 +735,7 @@ body[data-theme="dark"] .submit {
 }
 .hero {
   width: min(710px, calc(100% - 48px));
+  container-type: inline-size;
 }
 @media (max-width: 640px) {
   .hero {
@@ -778,6 +743,41 @@ body[data-theme="dark"] .submit {
   }
 }
 
+/* 六个试写词在窄栏中排成两行，行首不留分隔点。 */
+@container (max-width: 525px) {
+  .examples {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 6px 10px;
+  }
+  .examples-label {
+    grid-row: span 2;
+  }
+  .example:nth-child(5)::before {
+    content: none;
+  }
+}
+#stage:has(.ink-plum) {
+  container: plum-stage / size;
+}
+@container plum-stage (min-width: 701px) {
+  #stage:has(.ink-plum) .hero {
+    width: min(710px, 52%);
+  }
+}
+@container plum-stage (min-width: 701px) and (max-width: 850px) {
+  #stage:has(.ink-plum) .hero {
+    width: 42%;
+  }
+  #stage:has(.ink-plum) h1 {
+    font-size: 28px;
+  }
+}
+@container plum-stage (max-width: 700px) or (max-height: 670px) {
+  #stage:has(.ink-plum) .hero {
+    top: 38%;
+  }
+}
 #stage:not(:has(.ink-bamboo)) .bamboo-setting {
   display: none;
 }

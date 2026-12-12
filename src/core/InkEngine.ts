@@ -3,6 +3,7 @@ import { clamp } from './math';
 import { resolveScene } from './SceneResolver';
 import { createCalligraphy } from './calligraphy/Calligraphy';
 import { BambooScene } from './motifs/Bamboo';
+import { PlumScene } from './motifs/Plum';
 import { MountainScene } from './motifs/Mountain';
 import { createFish } from './motifs/Fish';
 import { createPond } from './motifs/LotusPond';
@@ -56,6 +57,7 @@ export class InkEngine {
   private glyphRevision = 0;
   private calligraphy;
   private bamboo?: BambooScene;
+  private plum?: PlumScene;
   private mountain?: MountainScene;
   private bambooOptions: BambooOptions;
   private drawFish;
@@ -157,6 +159,7 @@ export class InkEngine {
     if (this.env.state.dark !== (theme === 'dark')) {
       this.env.state.dark = theme === 'dark';
       this.bamboo?.configure(this.bambooOptions, this.time);
+      this.plum?.configure(this.time);
     }
     this.env.pondCanvas.style.filter = theme === 'dark' ? 'invert(.90) grayscale(1)' : '';
   }
@@ -207,6 +210,7 @@ export class InkEngine {
     if (this.disposed) return;
     this.disposed = true; this.stop(); this.abort.abort(); this.observer.disconnect();
     this.bamboo?.destroy(); this.bamboo = undefined;
+    this.plum?.destroy(); this.plum = undefined;
     this.mountain?.destroy(); this.mountain = undefined;
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
     this.env.pondScene?.rings.splice(0); this.env.pondScene?.drops.splice(0); this.env.pondScene?.falling.splice(0);
@@ -230,6 +234,7 @@ export class InkEngine {
     if (this.disposed || this.paused || document.hidden) return;
     const elapsed = Math.max(0, now - this.last); this.last = now; this.time += elapsed;
     this.bamboo?.frame(this.time);
+    this.plum?.frame(this.time);
     this.mountain?.frame(this.time);
     // 独立观竹时背景被纸面遮住，保留流体缓冲，回到首页再继续。
     if (!this.bamboo?.standalone) {
@@ -248,6 +253,8 @@ export class InkEngine {
       s.motifCreateTime = this.time;
       this.bamboo?.destroy();
       this.bamboo = undefined;
+      this.plum?.destroy();
+      this.plum = undefined;
     }
     this.scene = text;
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
@@ -260,6 +267,11 @@ export class InkEngine {
       this.bamboo ??= new BambooScene(e, this.root);
       this.bamboo.configure(this.bambooOptions, this.time);
     }
+    else if (text === '梅') {
+      s.motifKind = '梅';
+      this.plum ??= new PlumScene(e, this.root);
+      this.plum.configure(this.time);
+    }
     else if (e.pondScene?.active) s.motifKind = e.pondScene.hasLotus ? '荷' : '雨';
     return true;
   }
@@ -269,7 +281,8 @@ export class InkEngine {
     e.fishLastPaint = now; e.motifCtx.clearRect(0, 0, e.W, e.H); this.drawFish(e.motifCtx, now * .001); e.dirtyMotif = true;
   }
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
-    return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time) ?? false;
+    return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time)
+      ?? this.plum?.hit(x, y) ?? false;
   }
   private eraseGlyph(x: number, y: number, radius: number): void {
     const e = this.env;

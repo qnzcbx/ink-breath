@@ -1,5 +1,6 @@
-"""验证真实 tgz 消费的 Vue 适配层。先启动消费 Demo（5196）及 Stage A Demo（5194）。"""
+"""验证 tgz 的 Vue 适配层。启动消费 Demo（5196），或在 verify:package 后设置 INK_VUE_BUILT=1。"""
 from pathlib import Path
+from urllib.parse import urlsplit
 import json, os
 from playwright.sync_api import sync_playwright
 from browser_helpers import INIT, tick
@@ -24,6 +25,17 @@ results={'packageImport':'ink-breath/vue','sourceAlias':False,'functional':[],'v
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=CHROME,headless=True,args=['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-accelerated-2d-canvas'])
     context=browser.new_context(device_scale_factor=1)
+    if os.getenv('INK_VUE_BUILT') == '1':
+        # 直接使用新装 tgz 的构建产物，避免开发服务器复用上一次预构建的依赖。
+        dist = ROOT / 'test-results/package-verification/vue-consumer/dist'
+        def serve_build(route):
+            name = urlsplit(route.request.url).path.lstrip('/') or 'index.html'
+            path = (dist / name).resolve()
+            if path.is_relative_to(dist) and path.is_file():
+                route.fulfill(path=path)
+            else:
+                route.fulfill(status=404)
+        context.route(BASE + '/**', serve_build)
     def open_page(backend='webgl',width=1440,height=900,unsupported=False):
         page=context.new_page();page.set_viewport_size({'width':width,'height':height})
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
@@ -87,10 +99,17 @@ with sync_playwright() as p:
         page.evaluate("document.querySelector('[data-testid=host]').style.cssText='width:500px;height:350px'")
         page.wait_for_function("consumer.instances.get('main').stats.dimensions[0]===500",polling=50)
         assert stats(page)['dimensions']==[500,350]
+        update(page, motif='plum', text='')
+        page.wait_for_selector('.ink-plum[data-ready=true]', state='attached')
+        assert stats(page)['motif']=='梅' and not stats(page)['lotus']
+        update(page, motif='auto', text='梅枝映雪', theme='dark')
+        page.wait_for_selector('.ink-plum[data-ready=true]', state='attached')
+        assert stats(page)['motif']=='梅' and page.locator('.ink-plum').count()==1
         # 同一引擎在骨架与笔墨间切换，独立观竹可与默认首页实例并存。
         page.evaluate("window.bambooEngine=consumer.instances.get('main')")
         update(page,motif='bamboo',bamboo={'mode':'axis','view':'study'})
         page.wait_for_selector('.ink-bamboo[data-mode=axis][data-ready=true]',state='attached')
+        assert not page.locator('.ink-plum').count()
         update(page,bamboo={'mode':'ink','view':'close','breeze':False})
         page.wait_for_selector('.ink-bamboo[data-view=close][data-ready=true]',state='attached')
         assert page.evaluate("bambooEngine===consumer.instances.get('main') && __raf()===1")
@@ -128,7 +147,10 @@ with sync_playwright() as p:
     page.close()
 
     cases=[('idle',{'motif':'none','text':''}),('lotus-fish',{'motif':'lotus-fish','text':''}),('mountain',{'motif':'auto','text':'山有清风'}),('bamboo',{'motif':'auto','text':'竹影入窗'}),('glyph',{'motif':'none','text':'心有所念'}),('dark',{'motif':'lotus-fish','text':'鱼戏莲叶','theme':'dark'})]
-    if os.getenv('INK_BAMBOO_ONLY') == '1':
+    cases.append(('plum', {'motif':'plum','text':'梅枝映雪'}))
+    if os.getenv('INK_PLUM_ONLY') == '1':
+        cases = [(name, values) for name, values in cases if name == 'plum']
+    elif os.getenv('INK_BAMBOO_ONLY') == '1':
         cases = [(name, values) for name, values in cases if name == 'bamboo']
     for backend in ['webgl','canvas']:
         for width,height in [(1440,900),(768,560),(400,800)]:
@@ -140,6 +162,9 @@ with sync_playwright() as p:
                 tick(page,12)
                 assert stats(page)['dimensions']==[width,height] and stats(page)['renderer']==backend
                 if name=='lotus-fish':assert stats(page)['phrase']=='' and stats(page)['lotus']
+                if name=='plum':
+                    page.wait_for_selector('.ink-plum[data-ready=true]', state='attached')
+                    assert stats(page)['motif']=='梅'
                 assert not errors,errors
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 file=f'stage-b-{backend}-{width}-{name}.png'

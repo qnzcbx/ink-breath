@@ -1,5 +1,5 @@
 import { fishModel, spine, samples } from './fishModel.js';
-import { cubic, randomFor } from './plumModel.js';
+import { cubic, noise, randomFor } from './plumModel.js';
 
 const themes = [
   {
@@ -7,8 +7,8 @@ const themes = [
     wash: '#635d50',
     reed: '#505b43',
     paper: '#fffdf6',
-    belly: '#eee5d9',
-    red: '#bf492a',
+    belly: '#fbf7ee',
+    red: '#c44e2c',
     eye: '#141712',
   },
   {
@@ -135,7 +135,91 @@ export function duckweedArt(dark) {
   return paper;
 }
 
-// 岸边几笔芦草只画一次。纸面留空，以水平方向的破笔带出水面。
+// 同一笔的两侧使用不同的含墨量。笔腹沿叶轴提按，转折处压窄后翻到淡面。
+function blade(c, p, r, seed, points, width, density, fold) {
+  const path = [];
+  for (let j = 0; j <= 144; j++) {
+    const t = j / 144,
+      [x, y] = cubic(...points, t);
+    const [nx, ny] = cubic(...points, t + 0.002);
+    const h = Math.hypot(nx - x, ny - y);
+    const lift = Math.sin(Math.PI * t) ** 0.73 * (1.21 - 0.52 * t);
+    const roll = 1 - 0.85 * Math.exp(-(((t - fold) / 0.062) ** 2));
+    const size = width * lift * roll * (0.79 + 0.39 * noise(t * 8, seed, 4));
+    path.push({ x, y, dx: ((y - ny) * size) / h, dy: ((nx - x) * size) / h });
+  }
+  function nib(i, u, dry) {
+    const { x, y, dx, dy } = path[i];
+    const offset = u + (r() - 0.5) * dry;
+    return [x + dx * offset + (r() - 0.5) * 0.85, y + dy * offset + (r() - 0.5) * 0.85];
+  }
+  function pass(start, end, a, b, color, alpha, dry) {
+    c.beginPath();
+    c.moveTo(...nib(start, a, dry));
+    for (let i = start + 1; i <= end; i++) c.lineTo(...nib(i, a, dry));
+    for (let i = end; i >= start; i--) c.lineTo(...nib(i, b, dry));
+    c.fillStyle = color;
+    c.globalAlpha = alpha * density;
+    c.fill();
+  }
+  const k = Math.round(144 * fold);
+  pass(0, 144, -1, 1, p.reed, 0.44, 0.13);
+  pass(4, k, -0.84, 0.66, p.ink, 0.25, 0.26);
+  pass(k, 144, -0.94, 0.1, p.paper, 0.72, 0.21);
+  pass(k, 144, 0.52, 0.98, p.ink, 0.46, 0.12);
+  // 成束的短锋与细丝沿真实叶缘推进，不勾整圈轮廓。
+  for (let i = 0; i < 47; i++) {
+    const a = Math.floor(r() * 132),
+      end = Math.min(144, a + 5 + Math.floor(r() * 53));
+    const u = r() * 1.84 - 0.96;
+    pass(
+      a,
+      end,
+      u,
+      u + r() * 0.26,
+      i % 4 === 0 ? p.paper : u < -0.5 ? p.ink : p.reed,
+      0.11 + r() * 0.29,
+      0.12,
+    );
+  }
+  for (let i = 0; i < 7; i++) {
+    const start = Math.floor(r() * 120),
+      end = Math.min(144, start + 8 + Math.floor(30 * r()));
+    const side = i % 2 === 0 ? -0.96 : 0.94;
+    pass(start, end, side, side * 0.81, p.ink, 0.67, 0.18);
+  }
+}
+
+// 潮湿的岸脚由几团淡墨向外洇开。纸纹只在生成主题缓存时计算。
+function bankWash(c, p, r, x, y, w, h, alpha) {
+  const g = c.createRadialGradient(x, y, 0, x, y, w);
+  g.addColorStop(0, p.ink);
+  g.addColorStop(0.5, p.reed + '82');
+  g.addColorStop(1, p.reed + '00');
+  c.save();
+  c.translate(x, y);
+  c.scale(1, h / w);
+  c.translate(-x, -y);
+  spot(c, [x, y], w, w, g, alpha);
+  c.restore();
+  for (let i = 0; i < 46; i++) {
+    const a = r() * Math.PI * 2,
+      d = r() * 0.7;
+    const u = x + Math.cos(a) * d * w,
+      v = y + Math.sin(a) * d * h;
+    const size = 0.1 + r() * 0.36;
+    spot(
+      c,
+      [u, v],
+      w * size,
+      h * size * (0.42 + r() * 0.58),
+      i % 6 ? p.ink : p.paper,
+      alpha * r() * 0.22,
+      -0.14,
+    );
+  }
+}
+
 export function bankArt(dark) {
   if (banks.has(dark)) return banks.get(dark);
   const paper = document.createElement('canvas');
@@ -143,85 +227,90 @@ export function bankArt(dark) {
   paper.height = 960;
   const c = paper.getContext('2d'),
     p = themes[+dark],
-    random = randomFor('reed');
+    r = randomFor('reed');
   c.scale(1.5, 1.5);
-  for (const [x, y, w, h] of [
-    [73, 495, 116, 69],
-    [71, 545, 193, 22],
-    [235, 571, 163, 28],
-    [62, 84, 165, 33],
-  ]) {
-    for (let i = 0; i < 64; i++) {
-      const a = x + (random() - 0.5) * w * 1.8,
-        b = y + (random() - 0.5) * h * 1.7;
-      spot(
-        c,
-        [a, b],
-        w * 0.58 * random(),
-        h * random() * 0.29,
-        p.wash,
-        random() * 0.05,
-        -0.14 * random(),
-      );
-    }
-  }
-  for (const [tip, b1, b2, size, opacity] of [
-    [[211, 119], [27, 308], [144, 155], 11, 0.23],
-    [[351, 273], [107, 128], [237, 125], 13, 0.33],
-    [[213, 250], [42, 399], [185, 315], 9, 0.23],
-    [[92, 255], [14, 313], [40, 313], 7, 0.22],
-    [[309, 486], [80, 390], [158, 320], 15, 0.31],
-    [[224, 348], [136, 492], [151, 380], 8, 0.27],
-    [[141, 573], [50, 419], [86, 546], 9, 0.3],
-  ]) {
-    const start = [-24, 495 + random() * 52];
-    // 顺叶轴的法向收放笔腹，笔尖随弧线自然收束。
-    const edge = [],
-      back = [];
-    for (let j = 0; j < 90; j++) {
-      const t = j / 90,
-        [x, y] = cubic(start, b1, b2, tip, t),
-        next = cubic(start, b1, b2, tip, t + 0.01);
-      const dx = next[0] - x,
-        dy = next[1] - y;
-      const s =
-        (size * Math.sin(t * Math.PI) ** 0.78 * (0.76 + 0.22 * Math.sin(15 * t))) / Math.hypot(dx, dy);
-      edge.push([x - dy * s + random(), y + dx * s + random()]);
-      back.push([x + dy * s + random(), y - dx * s + random()]);
-    }
-    c.beginPath();
-    c.moveTo(...start);
-    for (const q of [...edge, tip, ...back.reverse()]) c.lineTo(...q);
-    c.fillStyle = p.reed;
-    c.globalAlpha = opacity * 0.77;
-    c.fill();
-    for (let i = 0; i < 19; i++) {
-      const u = random() * 2 - 1,
-        pts = [];
-      for (let j = 0; j <= 74; j++) {
-        const t = j / 74;
-        const [x, y] = cubic(start, b1, b2, tip, t);
-        const v = size * Math.sin(t * 3.14) * u * (1 + 0.22 * Math.sin(14 * t));
-        pts.push([x + v * 0.83 + random() * 1.4, y + v * 0.69 + random() * 1.2]);
-      }
-      stroke(
-        c,
-        pts.slice(0, 61 + Math.floor(random() * 15)),
-        i % 3 === 0 ? p.wash : p.ink,
-        0.48 + random() * 1.85,
-        opacity * (0.1 + random() * 0.24),
-      );
-    }
-  }
-  for (const [x, y, r] of [
-    [81, 511, 22],
-    [115, 533, 13],
-    [176, 564, 23],
-    [248, 579, 10],
-    [270, 578, 5],
-    [300, 593, 16],
+  // 根部略错开，几支淡叶在后，低处两枚折叶压向水面。
+  const reeds = [
+    [[17, 493], [42, 281], [76, 202], [212, 68], 5, 0.31, 0.74],
+    [[3, 511], [75, 257], [156, 240], [250, 219], 8, 0.29, 0.76],
+    [[-7, 466], [5, 381], [-7, 278], [65, 204], 6, 0.48, 0.68],
+    [[38, 516], [36, 387], [112, 303], [191, 302], 6, 0.33, 0.64],
+    [[-14, 511], [49, 72], [252, 98], [361, 258], 11, 0.73, 0.62],
+    [[11, 504], [81, 234], [154, 129], [230, 122], 4, 0.29, 0.71],
+    [[94, 526], [109, 396], [140, 334], [198, 283], 8, 0.48, 0.71],
+    [[122, 511], [158, 460], [161, 418], [240, 365], 6, 0.43, 0.54],
+    [[-19, 487], [96, 367], [139, 403], [190, 522], 12, 0.68, 0.55],
+    [[-6, 521], [25, 464], [67, 461], [123, 467], 5, 0.35, 0.64],
+  ];
+  reeds.forEach(([a, b, d, e, w, ink, fold], i) => blade(c, p, r, i, [a, b, d, e], w, ink, fold));
+  // 水线切断草根。倒影只保留断笔，沿岸由浓渐淡。
+  const fade = c.createLinearGradient(0, 427, 0, 527);
+  fade.addColorStop(0, '#000');
+  fade.addColorStop(1, 'transparent');
+  c.globalCompositeOperation = 'destination-in';
+  c.globalAlpha = 1;
+  c.fillStyle = fade;
+  c.fillRect(0, 0, 480, 640);
+  c.globalCompositeOperation = 'source-over';
+  for (const [x, y, w, h, alpha] of [
+    [51, 106, 145, 26, 0.063],
+    [112, 73, 86, 12, 0.054],
+    [12, 212, 92, 48, 0.07],
+    [53, 493, 146, 62, 0.16],
+    [35, 470, 70, 40, 0.23],
+    [118, 503, 75, 37, 0.22],
+    [193, 529, 83, 32, 0.17],
+    [244, 570, 138, 28, 0.12],
+    [101, 550, 109, 41, 0.085],
   ])
-    duckweed(c, p, random, x, y, r, 0.56);
+    bankWash(c, p, r, x, y, w, h, alpha);
+  for (let i = 0; i < 135; i++) {
+    const x = r() * 338,
+      y = 480 + 0.33 * x + (r() - 0.5) * 73;
+    spot(
+      c,
+      [x, y],
+      3 + 31 * r(),
+      r() * 2.4,
+      i % 3 ? p.wash : p.paper,
+      r() * (i % 3 ? 0.055 : 0.42),
+      -0.07 * r(),
+    );
+  }
+  for (let i = 0; i < 190; i++) {
+    const x = r() * 240,
+      y = 462 + x * 0.28 + (r() - 0.5) * 68;
+    spot(c, [x, y], r() * 2.3, r() * 1.7, i % 3 ? p.ink : p.paper, r() * 0.2, -0.56);
+  }
+  // 水汽吞没叶脚。靠近水线的破边比叶尖更散，墨色的深浅仍沿原笔触分布。
+  const src = c.getImageData(0, 0, paper.width, paper.height),
+    out = c.createImageData(paper.width, paper.height);
+  const w = paper.width;
+  for (let i = 0; i < src.data.length; i += 4) {
+    const x = (i / 4) % w,
+      y = Math.floor(i / 4 / w);
+    if (x > 662 || y < 51) continue;
+    const wet = Math.min(1, Math.max(0, (y - 618) / 145));
+    const grain = r() - 0.5,
+      bloom = noise(x * 0.075, y * 0.088, 17) - 0.5;
+    const shift = (bloom * 2.4 + grain) * (1 + wet * 4);
+    const dx = Math.max(0, Math.round(x + shift));
+    const dy = Math.round(y - shift * 0.73);
+    const j = (dy * w + dx) * 4;
+    if (!src.data[j + 3]) continue;
+    for (let k = 0; k < 3; k++) out.data[i + k] = src.data[j + k];
+    out.data[i + 3] = src.data[j + 3] * (1 + grain * 0.32 + bloom * 0.46);
+  }
+  c.putImageData(out, 0, 0);
+  for (const [x, y, size] of [
+    [65, 520, 22],
+    [102, 545, 13],
+    [160, 580, 23],
+    [205, 596, 10],
+    [229, 598, 5],
+    [259, 608, 16],
+  ])
+    duckweed(c, p, r, x, y, size, 0.56);
   banks.set(dark, paper);
   return paper;
 }
@@ -244,16 +333,31 @@ function spot(c, center, rx, ry, color, alpha, angle = 0) {
 }
 
 // 鳍条从共用的鳍基向自由缘散开。两侧弧线之间插值，鳍膜、丝纹与边锋一起形变。
-function fin(c, p, rays, base, side, length, spread, flex, opacity, tail = false, silk = false) {
+function fin(c, p, rays, base, side, length, spread, flex, opacity, style = 'pond', tail = false) {
+  const lead = style === 'ink',
+    shoal = style !== 'pond';
   const point = (x, y) => base(x * length, side * y * spread + flex * x * x);
   const end = (u) =>
-    silk
-      ? point(0.33 + 0.67 * u, 0.03 + 0.57 * u - 0.08 * Math.sin(u * 3.1))
+    tail
+      ? point(0.32 + 0.68 * u, 0.04 + 0.47 * u - 0.18 * Math.sin(u * 3.1))
       : point(
-          0.46 + 0.54 * u + 0.016 * Math.sin(u * 79),
-          0.055 + 0.61 * u - 0.18 * Math.sin(u * 3.1) + 0.036 * Math.sin(u * 56),
+          0.46 + 0.54 * u + 0.009 * Math.sin(u * 79),
+          0.055 + 0.61 * u - 0.13 * Math.sin(u * 3.1) + 0.016 * Math.sin(u * 56),
         );
   function ray(u) {
+    if (shoal && tail) {
+      // 上叶先铺开再回锋，下叶较短，顺着尾柄自然下垂。
+      const upper = side === 1;
+      return [
+        point(0, (u - 0.5) * 0.14),
+        point(0.14 + 0.12 * u, 0.04 + 0.1 * u),
+        point(0.22 + 0.48 * u, (upper ? 1.67 : 1.12) * u - 0.16),
+        point(
+          (upper ? 0.32 : 0.44) + u * (upper ? 0.7 : 0.56) + 0.02 * Math.sin(22 * u),
+          0.08 + 0.23 * u + 0.06 * Math.sin(9 * u),
+        ),
+      ];
+    }
     const s = tail ? 1 : 0.84;
     return [
       point(0, (u - 0.5) * 0.13),
@@ -269,31 +373,44 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, tail = false
   c.bezierCurveTo(...outer[1], ...outer[2], ...outer[3]);
   for (let i = 23; i >= 0; i--) {
     const u = i / 24;
-    c.lineTo(...end(u));
+    c.lineTo(...(shoal && tail ? ray(u)[3] : end(u)));
   }
   c.bezierCurveTo(...inner[2], ...inner[1], ...inner[0]);
   c.closePath();
   const grad = c.createLinearGradient(...outer[0], ...outer[3]);
   grad.addColorStop(0, p.ink + 'd9');
   grad.addColorStop(0.26, p.wash + '85');
-  grad.addColorStop(0.66, p.wash + '54');
-  grad.addColorStop(1, p.ink + (silk ? '00' : '23'));
+  grad.addColorStop(0.66, p.wash + (lead ? '46' : '54'));
+  grad.addColorStop(1, p.ink + (tail && !lead ? '00' : '19'));
   c.fillStyle = grad;
   c.globalAlpha = opacity * 0.67;
   c.fill();
   for (let i = 0; i < rays.length; i++) {
     const { u, alpha, tip, width } = rays[i];
     const [a, b, d, e] = ray(u);
-    if (silk) {
+    if (shoal) {
+      // 沿鳍条留出几处飞白和断续的积墨，避开均匀的轮廓线。
+      c.beginPath();
+      c.moveTo(...a);
+      c.bezierCurveTo(...b, ...d, ...e);
+      c.setLineDash([6 + 22 * tip, 5 + 18 * u, 2 + 3 * u, 8 + 18 * tip]);
+      c.lineDashOffset = -u * length;
+      c.strokeStyle = i % 3 === 0 ? p.paper : p.ink;
+      c.lineWidth = width * (i % 3 === 0 ? 2.1 : 1.15);
+      c.globalAlpha = opacity * alpha * (i % 3 === 0 ? 2 : 0.81);
+      c.stroke();
+      c.setLineDash([]);
+      c.lineDashOffset = 0;
+    } else if (tail) {
       c.beginPath();
       c.moveTo(...a);
       c.bezierCurveTo(
         ...b,
         ...d,
-        ...point(0.48 + 0.63 * u + 0.18 * (tip - 0.5), 0.69 * u + 0.15 * (tip - 0.5)),
+        ...point(0.43 + 0.62 * u + 0.17 * (tip - 0.5), 0.52 * u + 0.17 * (tip - 0.5)),
       );
       c.strokeStyle = p.ink;
-      c.globalAlpha = opacity * alpha * 0.86;
+      c.globalAlpha = opacity * alpha * 0.48;
       c.lineWidth = width;
       c.stroke();
     }
@@ -320,14 +437,47 @@ function fin(c, p, rays, base, side, length, spread, flex, opacity, tail = false
   c.stroke();
   // 提锋余丝从鳍缘散出，浓淡交错，尾梢在水中折回。
   c.setLineDash([14, 3, 4, 1.5, 19, 7]);
-  c.globalAlpha = opacity * (silk ? 0.085 : 0.28);
+  c.globalAlpha = opacity * (shoal ? (tail ? 0.28 : 0.15) : tail ? 0.085 : 0.14);
   c.lineWidth = tail ? 1.36 : 0.76;
   c.strokeStyle = p.ink;
   c.stroke();
   c.setLineDash([]);
 }
 
-function face(c, p, body, alpha) {
+// 俯视只见一片背鳍。根部沿中轴延伸，鳍条向尾部斜收，弯身时仍贴住鱼背。
+function dorsal(c, p, body, beat, alpha, lead) {
+  const base = [],
+    edge = [];
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24,
+      t = lead ? 0.4 + 0.265 * u : 0.32 + 0.32 * u;
+    const lift = Math.sin(Math.PI * u) ** 0.72;
+    base.push(body.at(t));
+    const height = lead ? 45 : 14;
+    edge.push(
+      body.at(
+        t + (lead ? 0.205 : 0.075) * lift,
+        lift * (height + 3 * Math.sin(beat - 2.5 * u) + Math.sin(31 * u)),
+      ),
+    );
+  }
+  c.beginPath();
+  c.moveTo(...base[0]);
+  for (const q of edge) c.lineTo(...q);
+  for (let i = base.length - 1; i >= 0; i--) c.lineTo(...base[i]);
+  // 薄膜只在根部蓄色，外缘融进纸色，背脊的积墨可以透过来。
+  const film = c.createLinearGradient(...base[12], ...edge[12]);
+  film.addColorStop(0, p.wash + '36');
+  film.addColorStop(0.65, p.wash + '1b');
+  film.addColorStop(1, p.wash + '09');
+  c.fillStyle = film;
+  c.globalAlpha = alpha;
+  c.fill();
+  for (let i = 2; i < 23; i += 3)
+    stroke(c, [base[i], edge[i]], i % 2 ? p.wash : p.paper, 0.84, alpha * 0.13);
+}
+
+function face(c, p, body, alpha, lead) {
   const root = body.frame(0);
   c.beginPath();
   c.moveTo(...root(3, -8));
@@ -337,15 +487,19 @@ function face(c, p, body, alpha) {
   c.globalAlpha = alpha * 0.72;
   c.stroke();
   for (const side of [-1, 1]) {
-    const eye = body.frame(0.099, side * 0.87);
+    const far = lead && side > 0;
+    const eye = body.frame(0.099, side * (far ? 0.97 : 0.87));
     const a = eye(0, 0),
       b = eye(2, 0),
       angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const near = side === -1 ? 1 : 0.65;
-    spot(c, a, 6.4, 4.6, p.ink, alpha * 0.71, angle);
-    spot(c, a, 5.6, 3.9, '#eae1ca', alpha * 0.95, angle);
-    spot(c, eye(-0.3, 0.12), 4.6, 3.3, p.eye, alpha * near, angle);
-    spot(c, eye(-1.9, 0.8), 1.3, 0.98, '#fffef6', alpha * 0.95);
+    // 远眼只露出窄弧。两眼瞳孔都用深色，不能跟着笔墨在暗色主题下反白。
+    const sx = far ? 0.86 : 1,
+      sy = far ? 0.63 : 1;
+    spot(c, a, 6.4 * sx, 4.6 * sy, p.ink, alpha * 0.71, angle);
+    spot(c, a, 5.6 * sx, 3.9 * sy, '#eae1ca', alpha * (far ? 0.65 : 0.95), angle);
+    spot(c, eye(-0.3, 0.12), 4.6 * sx, 3.3 * sy, p.eye, alpha * (lead || side < 0 ? 1 : 0.65), angle);
+    spot(c, eye(-1.9, 0.8 * sy), 1.3 * sy, 0.98 * sy, '#fffef6', alpha * (far ? 0.72 : 0.95));
+    if (far) continue;
     const cheek = body.frame(0.15, side * 0.84);
     c.beginPath();
     c.moveTo(...cheek(-6, -side * 9));
@@ -358,10 +512,84 @@ function face(c, p, body, alpha) {
     c.moveTo(...root(4, side * 9));
     c.quadraticCurveTo(...root(-7, side * 16), ...root(12, side * 22));
     c.lineWidth = 1.06;
-    c.globalAlpha = alpha * 0.57;
+    c.globalAlpha = alpha * (lead ? 0.23 : 0.57);
     c.stroke();
     spot(c, root(15, side * 8), 1.6, 1.1, p.ink, alpha * 0.73, angle);
   }
+}
+
+// 破开的水光沿水平方向铺开。底色和碎笔按主题缓存，鱼游动时只更新落点和波圈。
+const pools = new Map();
+function pool(p) {
+  if (pools.has(p)) return pools.get(p);
+  const paper = document.createElement('canvas');
+  paper.width = 864;
+  paper.height = 346;
+  const c = paper.getContext('2d'),
+    r = randomFor('sand');
+  c.translate(432, 173);
+  const glint = p === themes[0] ? '#ffffff' : p.reed;
+  c.save();
+  c.scale(1, 0.35);
+  const wash = c.createRadialGradient(0, 0, 0, 0, 0, 414);
+  wash.addColorStop(0, p.wash + '1e');
+  wash.addColorStop(0.61, p.wash + '0e');
+  wash.addColorStop(1, p.wash + '00');
+  spot(c, [0, 0], 420, 420, wash, 1);
+  c.restore();
+  for (let i = 0; i < 146; i++) {
+    const x = (r() - 0.5) * 554,
+      y = (r() - 0.5) * 182;
+    const a = r() * 0.036;
+    spot(c, [x, y], r() * 108, 1 + r() * 9, i % 4 ? p.wash : glint, a, r() * 0.13 - 0.09);
+  }
+  for (let i = 0; i < 96; i++) {
+    const a = r() * 6.28,
+      span = 0.09 + r() * 0.87,
+      radius = 119 + r() * 264;
+    const arc = [];
+    for (let j = 0; j <= 42; j++) {
+      const t = a + (span * j) / 42;
+      const offset = 2.4 * Math.sin(24 * t + i) + 1.7 * r();
+      arc.push([radius * Math.cos(t) + offset, 0.32 * radius * Math.sin(t) + offset * 0.74]);
+    }
+    const light = i % 4 !== 0;
+    stroke(
+      c,
+      arc,
+      light ? glint : p.wash,
+      0.53 + r() * 1.45,
+      (0.13 + 0.58 * r()) * (light ? 0.71 : 0.1),
+    );
+  }
+  pools.set(p, paper);
+  return paper;
+}
+
+function shallows(c, p, body, pose) {
+  const [x, y] = body.at(0.49);
+  c.save();
+  c.translate(x, y + 24);
+  c.rotate(-0.095);
+  c.globalAlpha = pose.alpha * (p === themes[0] ? 0.85 : 0.56);
+  c.drawImage(pool(p), -432, -173);
+  // 胸鳍下的浅波向外展开，随前一次划水的余势消退。
+  for (let i = 0; i < 3; i++) {
+    const t = (pose.beat * 0.14 + i / 3) % 1;
+    const radius = 84 + 282 * t;
+    c.beginPath();
+    c.ellipse(0, 0, radius, 0.34 * radius, 0, 0.18 + i * 0.36, 2.69 + i * 0.29);
+    c.globalAlpha = pose.alpha * Math.sin(t * Math.PI) * 0.11;
+    c.lineWidth = 1.8 - t;
+    c.strokeStyle = p.wash;
+    c.stroke();
+    c.translate(0, -2.5);
+    c.globalAlpha *= 3.8;
+    c.strokeStyle = p === themes[0] ? '#fff' : p.ink;
+    c.stroke();
+    c.translate(0, 2.5);
+  }
+  c.restore();
 }
 
 function wake(c, p, pose) {
@@ -382,7 +610,7 @@ function wake(c, p, pose) {
     );
     c.strokeStyle = j % 3 ? p.wash : p.paper;
     c.lineWidth = 1.15 + j * 0.17;
-    c.globalAlpha = alpha * Math.sin(phase * Math.PI) * (j % 3 ? (pond ? 0.29 : 0.105) : 0.78);
+    c.globalAlpha = alpha * Math.sin(phase * Math.PI) * (j % 3 ? (pond ? 0.29 : 0.165) : 0.78);
     c.stroke();
   }
   if (pond) return;
@@ -405,8 +633,9 @@ function wake(c, p, pose) {
 
 export function paintFish(c, pose, dark) {
   const { seed, pattern, beat, effort, alpha, pond } = pose;
-  const key = seed + '/' + pattern;
-  if (!models.has(key)) models.set(key, fishModel(seed, pattern));
+  const lead = !pond && pattern === 'ink';
+  const key = seed + '/' + pattern + '/' + lead;
+  if (!models.has(key)) models.set(key, fishModel(seed, pattern, lead));
   const model = models.get(key),
     { outline, marks } = model,
     p = (pond ? pondThemes : themes)[+dark];
@@ -417,11 +646,18 @@ export function paintFish(c, pose, dark) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
+  if (!pond) shallows(c, p, body, pose);
+  else {
+    const [x, y] = at(0.43);
+    c.globalAlpha = alpha * 0.38;
+    c.drawImage(pool(themes[+dark]), x - 410, y - 101, 820, 264);
+  }
   wake(c, p, pose);
   // 尾鳍基部埋入尾柄最后一个截面以内。两叶的长短、推水相位不同。
   const sway = Math.sin(beat - 5.45) * effort;
+  const style = pond ? 'pond' : pattern;
   for (const side of [1, -1]) {
-    const length = (side === 1 ? 224 : 179) * (pond ? 1.21 : 1);
+    const length = (side === 1 ? 224 : 179) * (pose.tailScale ?? (lead ? 0.77 : 0.91));
     fin(
       c,
       p,
@@ -429,12 +665,15 @@ export function paintFish(c, pose, dark) {
       frame(0.952, side * 0.35),
       side,
       length,
-      pond ? 105 : side === 1 ? 72 : 67,
-      ((sway * 39 - (pond ? 17 : 42)) * length) / 220,
-      alpha * (pond ? 0.64 : 0.89),
+      pond ? 85 : lead ? 53 : 60,
+      ((sway * (lead ? 24 : pond ? 33 : 39) - (pond ? 17 : lead ? 21 : 27)) * length) / 220,
+      alpha * (pond ? 0.61 : 0.64),
+      style,
       true,
-      pond,
     );
+  }
+  // 胸鳍、腹鳍各一对。腹面正中的臀鳍在这个视角被身体遮住。
+  for (const side of [1, -1]) {
     const paddle = Math.sin(beat - 1.14 + side * 0.54);
     fin(
       c,
@@ -445,38 +684,55 @@ export function paintFish(c, pose, dark) {
       87 + paddle * 10,
       84 - paddle * 14,
       side * 6,
-      alpha * 0.84,
+      alpha * (pond ? 0.63 : 0.51),
+      style,
     );
-    fin(c, p, rays, frame(0.564, side * 0.74), side, 85, 34 + side * sway * 6, side * 9, alpha * 0.53);
+    fin(c, p, rays, frame(0.564, side * 0.74), side, 82, 34 + side * sway * 6, side * 9, alpha * 0.36);
   }
-  fin(c, p, rays, frame(0.76, -0.74), -1, 88, 26, 4 * sway, alpha * 0.37);
   // 轮廓包住所有鳍根。留白透出水色，不能以 destination-out 擦掉相交的鱼。
   c.beginPath();
   body.trace(c, outline);
-  c.fillStyle = p.belly;
-  c.globalAlpha = alpha * 0.81;
+  if (pond) {
+    const taper = c.createLinearGradient(...at(0.85), ...at(1));
+    taper.addColorStop(0, p.belly);
+    taper.addColorStop(1, p.belly + '00');
+    c.fillStyle = taper;
+  } else c.fillStyle = p.belly;
+  c.globalAlpha = alpha * (pond ? 0.81 : lead ? 0.65 : 0.91);
   c.fill();
   c.lineWidth = 1.06;
   c.strokeStyle = p.wash;
-  c.globalAlpha = alpha * (pond ? 0.12 : 0.37);
+  c.globalAlpha = alpha * (pond ? 0.12 : 0.21);
   c.stroke();
   c.save();
   c.clip();
   if (pond) {
     // 头部积墨，向尾柄退晕。渐变两端都随中轴更新。
     const depth = c.createLinearGradient(...at(0), ...at(0.94));
-    depth.addColorStop(0, p.ink + 'c4');
-    depth.addColorStop(0.32, p.ink + '68');
+    depth.addColorStop(0, p.ink + 'ab');
+    depth.addColorStop(0.32, p.ink + '55');
     depth.addColorStop(1, p.ink + '03');
+    c.fillStyle = depth;
+    c.globalAlpha = alpha;
+    c.fill();
+  }
+  if (lead) {
+    const depth = c.createLinearGradient(...at(0.38, 32), ...at(0.38, -37));
+    depth.addColorStop(0, p.ink + '53');
+    depth.addColorStop(0.52, p.ink + '20');
+    depth.addColorStop(1, p.paper + '18');
     c.fillStyle = depth;
     c.globalAlpha = alpha;
     c.fill();
   }
   for (const mark of marks) {
     c.beginPath();
-    body.trace(c, mark.pts, small ? 3 : 1);
+    body.trace(c, mark.pts, small && mark.color !== 'red' ? 3 : 1);
     c.fillStyle = p[mark.color];
-    c.globalAlpha = alpha * mark.alpha * (pond ? 0.54 : 1);
+    c.globalAlpha =
+      alpha *
+      mark.alpha *
+      (pond ? (mark.color === 'wash' ? 0.32 : 0.63) : mark.color === 'wash' ? (lead ? 0.64 : 0.42) : 1);
     c.fill();
   }
   for (const layer of model.flecks) {
@@ -484,8 +740,17 @@ export function paintFish(c, pose, dark) {
     for (let j = 0; j < layer.paths.length; j += small ? 2 : 1)
       body.trace(c, layer.paths[j], small ? 2 : 1);
     c.fillStyle = p[layer.color];
-    c.globalAlpha = alpha * layer.alpha * (pond ? 0.18 : 1);
+    c.globalAlpha = alpha * layer.alpha * (pond ? 0.31 : lead ? 0.94 : 0.68);
     c.fill();
+  }
+  if (lead || pond) {
+    // 淡水色沿鱼腹托起一线留白，压低腹侧硬边。
+    const belly = c.createLinearGradient(...at(0.4, 3), ...at(0.4, -39));
+    belly.addColorStop(0, p.paper + '00');
+    belly.addColorStop(1, p.paper + (pond ? '86' : '6b'));
+    c.fillStyle = belly;
+    c.globalAlpha = alpha;
+    c.fillRect(-500, -500, 1000, 1000);
   }
   c.restore();
   if (!small && !pond)
@@ -524,24 +789,13 @@ export function paintFish(c, pose, dark) {
     c.globalAlpha = alpha * (pond ? 0.13 : 0.34);
     c.stroke();
   }
-  // 背鳍沿真实背线起笔，墨脊在鳍基收束。
-  fin(c, p, rays, frame(0.419, 0.55), 1, 118, 35, Math.sin(beat - 2) * 5, alpha * 0.53);
-  for (let i = 0; i < 3; i++) {
-    const pts = [];
-    for (let j = 0; j < 42; j++) {
-      const t = 0.29 + j * 0.013 + i * 0.026;
-      pts.push(
-        at(t, model.radii[Math.round(t * samples)] * (0.58 + i * 0.06) + Math.sin(j * 0.64 + i) * 1.4),
-      );
-    }
-    stroke(
-      c,
-      pts,
-      i === 0 ? p.paper : p.ink,
-      i === 0 ? 1.7 : 1,
-      alpha * (pond ? 0.14 : i === 0 ? 0.62 : 0.37),
-    );
+  dorsal(c, p, body, beat, alpha, lead);
+  const glint = [];
+  for (let j = 0; j < 42; j++) {
+    const t = 0.29 + j * 0.013;
+    glint.push(at(t, model.radii[Math.round(t * samples)] * 0.58 + Math.sin(j * 0.64) * 1.4));
   }
-  face(c, p, body, alpha * (pond ? 0.77 : 1));
+  stroke(c, glint, p.paper, 1.7, alpha * (pond ? 0.14 : 0.24));
+  face(c, p, body, alpha * (pond ? 0.77 : 1), lead);
   c.restore();
 }

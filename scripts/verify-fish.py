@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser_helpers import INIT, tick
 
-OUT = Path(__file__).resolve().parents[1] / 'test-results/fish09'
+OUT = Path(os.getenv('INK_VERIFY_OUTPUT', Path(__file__).resolve().parents[1] / 'test-results/fish09'))
 OUT.mkdir(parents=True, exist_ok=True)
 URL = os.getenv('INK_TEST_URL', 'http://127.0.0.1:5173')
 SCENES = ['mountain', 'bamboo', 'plum', 'fish', 'lotus-rain', 'lotus-fish']
@@ -87,6 +87,36 @@ def layouts(page):
     (OUT/'layout.json').write_text(json.dumps(measurements,ensure_ascii=False,indent=2),encoding='utf-8')
 
 
+def pupils(page):
+    # 从实际中轴找到主鱼的两眼，检查主题反色后瞳孔中心依旧保持深色。
+    values = page.evaluate("""async () => {
+      const { paintFish } = await import('/src/core/motifs/fishArt.js');
+      const { fishModel, spine } = await import('/src/core/motifs/fishModel.js');
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 320;
+      const c = canvas.getContext('2d', {willReadFrequently:true});
+      c.translate(160,160);
+      c.scale(3,3);
+      const model = fishModel(91, 'ink', true), values = [];
+      for (const dark of [false, true]) for (const beat of [0, 2, 4]) {
+        const pose = {pattern:'ink', seed:91, pond:false, beat, effort:0.7, angle:2.09, bend:1.56, alpha:1};
+        c.fillStyle = dark ? '#171c1d' : '#f8f6f0';
+        c.fillRect(-60,-60,120,120);
+        paintFish(c, pose, dark);
+        const body = spine(model, pose);
+        for (const side of [-0.87, 0.97]) {
+          const [x,y] = body.frame(0.099, side)(0,0);
+          const [r,g,b] = c.getImageData(160+3*x,160+3*y,1,1).data;
+          values.push({dark,beat,side,lightness:(r+g+b)/3});
+        }
+      }
+      return values;
+    }""")
+    for eye in values:
+        assert eye['lightness'] < 80, eye
+    print('Dark pupils in both themes passed', flush=True)
+
+
 def themes(page):
     for w,h in [(1440,900),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
@@ -96,6 +126,70 @@ def themes(page):
             page.screenshot(path=OUT/f'webgl-{w}-{theme}.png',animations='disabled')
             page.locator('#themeBtn').evaluate('b=>b.click()')
             tick(page,3)
+
+
+# 复用真实画笔和轨迹。按列比较可见像素边界，同时覆盖自然游动及指针干扰。
+CLEARANCE = """// 分别读取左下锦鲤与主鱼在同一帧的实际轮廓。水纹、气泡、浮萍不计入遮挡。
+async ({w,h,frames})=>{
+  const { createFish } = await import('/src/core/motifs/Fish.ts');
+  const pointer={x:-9999,y:-9999,t:-9999};
+  const draw=createFish({W:w,H:h,state:{dark:false},fishPointer:pointer});
+  const canvas=document.createElement('canvas');
+  const width=canvas.width=Math.ceil(w*.72),height=canvas.height=Math.ceil(h*.54);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.translate(0,height-h);
+  const capture=()=>ctx.getImageData(0,0,width,height).data;
+  const reset=()=>{ctx.save();ctx.resetTransform();ctx.clearRect(0,0,width,height);ctx.restore()};
+  const gradient=ctx.createLinearGradient.bind(ctx);
+  let inWater=true, koi, count;
+  // 每尾鱼先铺水色，再从第一道鳍膜渐变开始落笔。下一尾鱼落笔前取出上一尾。
+  ctx.drawImage=()=>{inWater=true};
+  const fill=ctx.fill.bind(ctx),stroke=ctx.stroke.bind(ctx);
+  ctx.fill=(...a)=>{if(!inWater)fill(...a)};
+  ctx.stroke=(...a)=>{if(!inWater)stroke(...a)};
+  ctx.createLinearGradient=(...a)=>{
+    if(inWater){
+      if(++count===(w<=600?2:3))koi=capture();
+      reset();
+      inWater=false;
+    }
+    return gradient(...a);
+  };
+  let min=Infinity, closest, samples=0;
+  for(let n=0;n<frames;n++){
+    const t=n*.15;
+    if(n>=200){
+      pointer.x=w*(.36+.22*Math.cos(t*.84));
+      pointer.y=h*(.77+.15*Math.sin(t*1.65));
+      pointer.t=t;
+    }
+    count=0;
+    draw(ctx,t);
+    if(count!==(w<=600?2:3))throw Error('unexpected fish count '+count);
+    const main=capture();
+    let gap=height;
+    for(let x=0;x<width;x++){
+      let top=0, bottom=height-1;
+      while(top<height && koi[4*(top*width+x)+3]<4)top++;
+      if(top===height)continue;
+      while(bottom>=0 && main[4*(bottom*width+x)+3]<4)bottom--;
+      if(bottom>=0)gap=Math.min(gap,top-bottom-1);
+    }
+    if(gap<height)samples++;
+    if(gap<min){min=gap;closest=+t.toFixed(2)}
+  }
+  return {w,h,frames,samples,min,closest};
+}"""
+
+
+def clearance(page):
+    report = []
+    for w,h in [(1440,900), (768,560), (390,844), (320,568)]:
+        result = page.evaluate(CLEARANCE, dict(w=w,h=h,frames=800))
+        assert result['samples'] > 0 and result['min'] > 0, result
+        report.append(result)
+        print('Fish clearance', result, flush=True)
+    (OUT/'clearance.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
 
 
 # Playwright renders a continuous series with fixed time increments; no independent movement driver.
@@ -151,7 +245,9 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
         args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-accelerated-2d-canvas'])
     page=open_demo(browser,'canvas')
+    pupils(page)
     layouts(page)
+    clearance(page)
     page.close()
     page=open_demo(browser,'webgl')
     themes(page)

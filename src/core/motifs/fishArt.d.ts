@@ -7,6 +7,7 @@ export interface FishPose {
   effort: number;
   alpha: number;
   pond: boolean;
+  tailScale?: number;
 }
 export function paintFish(ctx: CanvasRenderingContext2D, pose: FishPose, dark: boolean): void;
 export function bankArt(dark: boolean): HTMLCanvasElement;

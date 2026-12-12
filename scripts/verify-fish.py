@@ -10,7 +10,7 @@ from browser_helpers import INIT, tick
 OUT = Path(os.getenv('INK_VERIFY_OUTPUT', Path(__file__).resolve().parents[1] / 'test-results/fish09'))
 OUT.mkdir(parents=True, exist_ok=True)
 URL = os.getenv('INK_TEST_URL', 'http://127.0.0.1:5173')
-SCENES = ['mountain', 'bamboo', 'plum', 'fish', 'lotus-rain', 'lotus-fish']
+SCENES = ['mountain', 'bamboo', 'plum', 'fish', 'lotus-rain', 'lotus-fish', 'shrimp']
 SIZES = [(1440,900), (1024,768), (768,560), (390,844), (320,568), (844,390)]
 errors = []
 measurements = []
@@ -83,7 +83,7 @@ def layouts(page):
                 assert min(c['l'] for c in chars)>metric['input']['right'], (w,name,metric)
             page.screenshot(path=OUT/f'{name}-{w}.png',animations='disabled')
             assert not errors,errors
-        print(w,'all six layouts passed',flush=True)
+        print(w,'all seven layouts passed',flush=True)
     (OUT/'layout.json').write_text(json.dumps(measurements,ensure_ascii=False,indent=2),encoding='utf-8')
 
 

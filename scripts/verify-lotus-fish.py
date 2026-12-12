@@ -62,7 +62,7 @@ with sync_playwright() as p:
         # 切回鱼游浅底再启用组合意象，验证遮挡层与截面动画各自恢复。
         page.locator('button[data-phrase]').nth(3).evaluate('b=>b.click()')
         assert not page.locator('[data-lotus-fish]').count()
-        page.locator('button[data-phrase]').last.evaluate('b=>b.click()')
+        page.locator('button[data-phrase="鱼戏莲叶"]').evaluate('b=>b.click()')
         assert page.locator('[data-lotus-fish]').count()==1
         if backend == 'canvas':
             page.set_viewport_size(dict(width=1672, height=941))

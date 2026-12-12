@@ -78,7 +78,7 @@ with sync_playwright() as p:
             return drawPond(image,...args);
           };
           e.resume();
-          for(const name of ['mountain','bamboo','plum','fish','lotus','lotus-rain','lotus-fish']){
+          for(const name of ['mountain','bamboo','plum','fish','shrimp','lotus','lotus-rain','lotus-fish']){
             e.setMotif(name);
             const layer=host.querySelector('.ink-bamboo,.ink-plum,.ink-lotus-rain');
             if(layer){
@@ -97,7 +97,7 @@ with sync_playwright() as p:
               if(name==='lotus-fish' && !pond.settled)throw Error('idle lotus repainted');
               const sample=[];
               if(art)sample.push(+getComputedStyle(art).opacity);
-              if(['mountain','fish','lotus-fish'].includes(name))sample.push(opacity);
+              if(['mountain','fish','shrimp','lotus-fish'].includes(name))sample.push(opacity);
               if(['lotus','lotus-fish'].includes(name))sample.push(leafAlpha);
               if(!sample.length || sample.some((v,i)=>v<.89 || (values.length && v!==values[0][i])))
                 throw Error(name+' faded at '+seconds+'s: '+sample);

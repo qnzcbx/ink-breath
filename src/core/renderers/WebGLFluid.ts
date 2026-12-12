@@ -43,7 +43,7 @@ class InkFluid{
   this.programs.display=S(`
   uniform sampler2D uDye,uGlyph,uMotif;
   uniform vec2 uResolution;
-  uniform float uTime,uDark,uReveal,uGlyphOpacity,uGlyphDirection,uMotifOpacity,uWash,uFish;
+  uniform float uTime,uDark,uReveal,uGlyphOpacity,uGlyphDirection,uMotifOpacity,uWash,uPainted;
   float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 p){return .5*noise(p)+.25*noise(p*2.03)+.125*noise(p*4.11)+.0625*noise(p*8.21);}
@@ -73,11 +73,11 @@ class InkFluid{
     float calligraphy=clamp(max(glyph*(.84+.20*micro),bleed)*reveal*uGlyphOpacity,0.,1.);
     vec3 calligInk=mix(vec3(.10,.135,.119),vec3(.82,.84,.795),uDark);
     color=mix(color,calligInk,calligraphy*(uDark>.5?.90:.93));
-    // 鱼身的积墨、朱砂和留白随中轴变形，避免再以屏幕坐标扰动纹理。
-    vec4 motif=texture(uMotif,clamp(p+twist*.38*(1.-uFish),vec2(0.),vec2(1.)));
+    // 鱼虾的浓淡与留白随关节变形，避免再以屏幕坐标扰动纹理。
+    vec4 motif=texture(uMotif,clamp(p+twist*.38*(1.-uPainted),vec2(0.),vec2(1.)));
     // 题字重新显现时，山体仍保持独立的入场进度与浓度。
-    float strength=mix(uDark>.5?.73:.68,1.,uFish);
-    color=mix(color,mix(inkColor,motif.rgb,uFish),motif.a*uMotifOpacity*strength);
+    float strength=mix(uDark>.5?.73:.68,1.,uPainted);
+    color=mix(color,mix(inkColor,motif.rgb,uPainted),motif.a*uMotifOpacity*strength);
     outColor=vec4(color,1.);
   }`);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
@@ -119,8 +119,8 @@ class InkFluid{
   let age=(time-env.state.createTime)/1000;
   if(env.state.phrase||env.explicitMotif){env.state.progress=clamp(age/3.2,0,1);env.state.progress=smooth(env.state.progress);env.state.opacity=clamp(age/.82,0,1);if(age>28)env.state.opacity=lerp(1,.38,clamp((age-28)/22,0,1));if(age>2.8)env.setStatus('字在水中，墨在风里')}
   const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅';
-  const fish = env.state.motifKind === '鱼';
-  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uFish:+fish,uWash:overlay ? .22 : env.pondScene?.lotusFish ? .25 : fish && !env.pondScene?.hasLotus ? .32 : 1,uMotifOpacity:env.state.motif && !overlay ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
+  const painted = env.state.motifKind === '鱼' || env.state.motifKind === '虾';
+  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uPainted:+painted,uWash:overlay ? .22 : env.pondScene?.lotusFish ? .25 : painted && !env.pondScene?.hasLotus ? .32 : 1,uMotifOpacity:env.state.motif && !overlay ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
   if(env.state.auto&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}
  }
  dispose(){let gl=this.gl;if(!gl)return;

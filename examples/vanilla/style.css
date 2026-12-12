@@ -743,15 +743,15 @@ body[data-theme="dark"] .submit {
   }
 }
 
-/* 六个试写词在窄栏中排成两行，行首不留分隔点。 */
-@container (max-width: 525px) {
+/* 窄栏首行放“试写”和三个词，第二行放四个词。 */
+@container (max-width: 610px) {
   .examples {
     display: grid;
     grid-template-columns: repeat(4, auto);
     gap: 6px 10px;
   }
   .examples-label {
-    grid-row: span 2;
+    justify-self: end;
   }
   .example:nth-child(5)::before {
     content: none;
@@ -804,13 +804,22 @@ body[data-theme="dark"] .submit {
 #stage:has([data-layout="wide"][data-fish]) .hero {
   top: 36%;
 }
-#stage:has([data-layout="wide"][data-lotus-fish]) .hero {
+#stage:has([data-layout="wide"]:is([data-lotus-fish], [data-shrimp])) .hero {
   top: 36%;
   width: min(775px, 49%);
   row-gap: 10px;
 }
-#stage:has([data-layout="wide"][data-lotus-fish]) .examples {
+#stage:has([data-layout="wide"]:is([data-lotus-fish], [data-shrimp])) .examples {
   margin-top: 12px;
+}
+#stage:has([data-shrimp]) .bottom-meta {
+  color: var(--ink);
+  text-shadow: 0 0 4px var(--paper);
+}
+@container compact-stage (orientation: landscape) {
+  #stage:has([data-layout="stacked"][data-shrimp]) .bottom-meta {
+    margin-left: 10cqw;
+  }
 }
 #stage:has([data-layout="stacked"]) {
   container: compact-stage / size;

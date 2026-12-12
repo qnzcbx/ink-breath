@@ -3,6 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 
+const scene = process.argv[2] ?? 'lotus-fish';
+const phrase = new Map([['lotus-fish', '鱼戏莲叶'], ['shrimp', '墨虾戏水']]).get(scene);
+if (!phrase) throw new Error('Expected lotus-fish or shrimp');
+const target = `artifacts/${scene}.html`;
+
 const { output } = await build({
   configFile: false,
   build: {
@@ -17,8 +22,8 @@ const html = output.find((file) => file.fileName.endsWith('.html')).source;
 const script = output.find((file) => file.type === 'chunk' && file.isEntry).code;
 const style = output.find((file) => file.fileName.endsWith('.css')).source;
 const offline = html
-  .replace(/<title>.*?<\/title>/, '<title>墨息 · 鱼戏莲叶</title>')
-  .replace('value="荷叶听雨"', 'value="鱼戏莲叶"')
+  .replace(/<title>.*?<\/title>/, `<title>墨息 · ${phrase}</title>`)
+  .replace('value="荷叶听雨"', `value="${phrase}"`)
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>' + style + '</style>')
   .replace(
     /<script type="module"[^>]*><\/script>/,
@@ -26,5 +31,5 @@ const offline = html
   );
 
 await mkdir('artifacts', { recursive: true });
-await writeFile('artifacts/lotus-fish.html', offline);
-console.log('artifacts/lotus-fish.html');
+await writeFile(target, offline);
+console.log(target);

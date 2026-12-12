@@ -68,7 +68,7 @@ with sync_playwright() as p:
         assert setup[0]['dimensions']==[768,560] and setup[1]['dimensions']==[400,320]
         assert page.evaluate('second.querySelector("span").getBoundingClientRect().top===contentTop')
         assert page.evaluate('__raf()')==2
-        for text,motif in [('山有清风','山'),('竹影入窗','竹'),('鱼游浅底','鱼'),('荷叶听雨','荷'),('鱼戏莲叶','鱼')]:
+        for text,motif in [('山有清风','山'),('竹影入窗','竹'),('鱼游浅底','鱼'),('墨虾戏水','虾'),('荷叶听雨','荷'),('鱼戏莲叶','鱼')]:
             page.evaluate('(s)=>a.setText(s)',text);tick(page,12)
             stats=page.evaluate('a.stats'); assert stats['motif']==motif and stats['progress']==1
         assert page.evaluate('a.stats.lotus') and not page.evaluate('a.stats.rain')

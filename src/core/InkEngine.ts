@@ -7,6 +7,7 @@ import { BambooScene } from './motifs/Bamboo';
 import { PlumScene } from './motifs/Plum';
 import { MountainScene } from './motifs/Mountain';
 import { createFish } from './motifs/Fish';
+import { ShrimpScene } from './motifs/Shrimp';
 import { createPond } from './motifs/LotusPond';
 import { createFluid } from './renderers/WebGLFluid';
 import { createFallback } from './renderers/CanvasFallback';
@@ -62,6 +63,8 @@ export class InkEngine {
   private mountain?: MountainScene;
   private bambooOptions: BambooOptions;
   private drawFish;
+  private shrimp?: ShrimpScene;
+  private lastMotifPaint = 0;
   private env;
   private readonly releasePosition: () => void;
 
@@ -77,7 +80,7 @@ export class InkEngine {
       inkCanvas, fallbackCanvas, pondCanvas,
       dirtyGlyph: true, dirtyMotif: true, glyphDirection: 1,
       glyphRect: null as Rect, motifRect: null as Rect,
-      fishLastPaint: 0, fishPointer: { x: -9999, y: -9999, t: -9999 },
+      fishPointer: { x: -9999, y: -9999, t: -9999 },
       pondScene: null as ReturnType<typeof createPond> | null,
       explicitMotif: false,
       qualityScale: options.quality === 'low' ? .5 : options.quality === 'medium' ? .75 : 1,
@@ -162,6 +165,7 @@ export class InkEngine {
       this.env.state.dark = theme === 'dark';
       this.bamboo?.configure(this.bambooOptions, this.time);
       this.plum?.configure(this.time);
+      this.shrimp?.draw(this.time);
     }
     this.env.pondScene?.configureTheme();
   }
@@ -215,6 +219,7 @@ export class InkEngine {
     this.bamboo?.destroy(); this.bamboo = undefined;
     this.plum?.destroy(); this.plum = undefined;
     this.mountain?.destroy(); this.mountain = undefined;
+    this.shrimp = undefined;
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
     this.env.pondScene?.rings.splice(0); this.env.pondScene?.drops.splice(0); this.env.pondScene?.falling.splice(0);
     if (this.env.pondScene) {
@@ -255,6 +260,7 @@ export class InkEngine {
     this.mountain = undefined;
     if (text !== this.scene) {
       s.motifCreateTime = this.time;
+      this.shrimp = undefined;
       this.bamboo?.destroy();
       this.bamboo = undefined;
       this.plum?.destroy();
@@ -264,9 +270,15 @@ export class InkEngine {
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
     e.pondScene?.setPhrase(text);
     this.root.toggleAttribute('data-lotus-fish', !!e.pondScene?.lotusFish);
+    this.root.toggleAttribute('data-shrimp', text === '虾');
     this.root.toggleAttribute('data-fish', /[鱼鲤]/.test(text) && !e.pondScene?.hasLotus);
     if (!text) return true;
     if (/鱼|鲤/.test(text)) { this.drawFish(e.motifCtx, this.time * .001); s.motifKind = '鱼'; }
+    else if (text === '虾') {
+      s.motifKind = '虾';
+      this.shrimp ??= new ShrimpScene(e);
+      this.shrimp.draw(this.time);
+    }
     else if (/[山峰岭岳]/.test(text)) { this.mountain = new MountainScene(e, this.root); s.motifKind = '山'; }
     else if (/[竹林]/.test(text)) {
       s.motifKind = '竹';
@@ -283,12 +295,17 @@ export class InkEngine {
   }
   private animateMotif(now: number): void {
     const e = this.env;
-    if (e.state.motifKind !== '鱼' || !e.state.motif || (!e.state.phrase && this.motif === 'auto') || now - e.fishLastPaint < (e.qualityScale < 1 ? 55 : 40)) return;
-    e.fishLastPaint = now; e.motifCtx.clearRect(0, 0, e.W, e.H); this.drawFish(e.motifCtx, now * .001); e.dirtyMotif = true;
+    if (!this.shrimp && e.state.motifKind !== '鱼') return;
+    if (now - this.lastMotifPaint < (e.qualityScale < 1 ? 55 : 40)) return;
+    this.lastMotifPaint = now;
+    if (this.shrimp) return this.shrimp.animate(now);
+    e.motifCtx.clearRect(0, 0, e.W, e.H);
+    this.drawFish(e.motifCtx, now * .001);
+    e.dirtyMotif = true;
   }
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
     return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time)
-      ?? this.plum?.hit(x, y) ?? false;
+      ?? this.plum?.hit(x, y) ?? this.shrimp?.hit(x, y, this.time) ?? false;
   }
   private eraseGlyph(x: number, y: number, radius: number): void {
     const e = this.env;

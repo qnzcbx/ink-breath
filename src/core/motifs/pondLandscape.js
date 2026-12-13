@@ -1,6 +1,6 @@
 import { noise, randomFor, TAU } from './plumModel.js';
 import { stacked } from '../sceneLayout';
-import { surface, line, dot, contour } from './lotusRainArt.js';
+import { surface, line, dot, contour } from './lotusBrush.js';
 
 // 山脊、山脚分别落在同一条水线上方。只画两岸的低对比度侧景，中间留给首页。
 function ridge(c, p, r, x, y, w, h, seed, weight) {

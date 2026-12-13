@@ -225,11 +225,7 @@ export class InkEngine {
     this.mountain?.destroy(); this.mountain = undefined;
     this.shrimp = undefined;
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
-    this.env.pondScene?.rings.splice(0); this.env.pondScene?.drops.splice(0); this.env.pondScene?.falling.splice(0);
-    if (this.env.pondScene) {
-      this.env.pondScene.lotusRain?.destroy();
-      for (const c of [...this.env.pondScene.leafArt, this.env.pondScene.flowerArt]) c.width = c.height = 0;
-    }
+    this.env.pondScene?.destroy();
     this.env.pondScene = null;
     for (const c of [this.env.ctxGlyph, this.env.ctxMotif, this.env.inkCanvas, this.env.fallbackCanvas, this.env.pondCanvas]) c.width = c.height = 0;
     this.pointer = this.down = null;

@@ -29,11 +29,11 @@ with sync_playwright() as p:
             r.ctx.drawImage=(...a)=>{if(a[0]===e.env.ctxMotif)opacity=r.ctx.globalAlpha;return draw(...a)};
           }
           __tick(); const beforeOpacity=opacity;
-          e.pause();const pond=e.env.pondScene,art=pond.flowerArt,start=e.env.state.motifCreateTime;
+          e.pause();const pond=e.env.pondScene,art=pond.lotusFish,start=e.env.state.motifCreateTime;
           let resets=0;const original=pond.setPhrase.bind(pond);
           pond.setPhrase=text=>{resets++;original(text)};pond.rings.push({marker:true});
           for(const text of ['邓','邓紫','邓紫棋','荷叶听雨',''])e.setText(text);
-          if(resets || !pond.rings.some(r=>r.marker) || art!==pond.flowerArt || start!==e.env.state.motifCreateTime)throw Error('fixed motif reset');
+          if(resets || !pond.rings.some(r=>r.marker) || art!==pond.lotusFish || start!==e.env.state.motifCreateTime)throw Error('fixed motif reset');
           e.resume();__tick();if(opacity!==beforeOpacity)throw Error('motif opacity restarted');e.pause();
           e.setMotif('auto');e.setText('竹影');if(e.stats.motif!=='竹')throw Error('auto bamboo');
           e.setText('荷叶');if(!e.stats.lotus)throw Error('auto lotus');
@@ -74,7 +74,7 @@ with sync_playwright() as p:
           const drawPond=pond.g.drawImage.bind(pond.g);
           let leafAlpha=0;
           pond.g.drawImage=(image,...args)=>{
-            if(image===(pond.lotusFish?.leaf.canvas ?? pond.leafArt[0]))leafAlpha=pond.g.globalAlpha;
+            if(image===(pond.lotusFish?.leaf.canvas))leafAlpha=pond.g.globalAlpha;
             return drawPond(image,...args);
           };
           e.resume();
@@ -98,7 +98,7 @@ with sync_playwright() as p:
               const sample=[];
               if(art)sample.push(+getComputedStyle(art).opacity);
               if(['mountain','fish','shrimp','lotus-fish'].includes(name))sample.push(opacity);
-              if(['lotus','lotus-fish'].includes(name))sample.push(leafAlpha);
+              if(name==='lotus-fish')sample.push(leafAlpha);
               if(!sample.length || sample.some((v,i)=>v<.89 || (values.length && v!==values[0][i])))
                 throw Error(name+' faded at '+seconds+'s: '+sample);
               if(seconds>=60 && e.env.state.opacity>=1)throw Error('glyph fading disabled');

@@ -1,5 +1,5 @@
 import { cubic, mix, randomFor, noise, TAU } from './plumModel.js';
-import { surface, contour, line, dot, stem, mist } from './lotusRainArt.js';
+import { surface, contour, line, dot, stem, mist } from './lotusBrush.js';
 import { rippleInk } from './waterInk';
 import { landscape } from './pondLandscape.js';
 export { drawPondWater } from './pondLandscape.js';

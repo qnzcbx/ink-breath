@@ -49,8 +49,8 @@ export interface PondScene {
   lotusRain?: import('./motifs/LotusRain').LotusRainScene;
   lotusFish?: import('./motifs/PondComposition').LotusFishArt;
   active: boolean; hasLotus: boolean; hasRain: boolean; hasFish: boolean;
-  leafArt: HTMLCanvasElement[]; flowerArt: HTMLCanvasElement;
-  rings: unknown[]; drops: unknown[]; falling: unknown[];
+  destroy(): void;
+  rings: unknown[]; falling: unknown[];
   resize(): void; frame(now: number): void; setPhrase(phrase: string): void;
   hit(x: number, y: number, dx?: number, dy?: number): void;
 }

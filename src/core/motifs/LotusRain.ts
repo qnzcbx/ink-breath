@@ -29,7 +29,8 @@ function acquire(dark: boolean) {
 function layout(w: number, h: number) {
   const narrow = stacked(w,h) || w / h < 1.08;
   const scale = narrow ? Math.min(w / 1010, h / 1550) : Math.min(w / 1580, h / 896);
-  const gap = narrow ? Math.min(54, h * 0.076) : 0;
+  // 短横屏给第八个试写入口下方的花苞多留一点空间。
+  const gap = narrow ? Math.min(54, h * (w > h ? 0.05 : 0.076)) : 0;
   return { x: w - bounds.width * scale, y: h - gap - bounds.height * scale, scale };
 }
 function ripple(c: CanvasRenderingContext2D, x: number, y: number, r: number, alpha: number) {
@@ -159,6 +160,15 @@ export class LotusRainScene {
     env.pondCanvas.before(this.art);
   }
 
+  private raining = false;
+
+  setRain(enabled: boolean) {
+    this.raining = enabled;
+    this.rings.length = 0;
+    this.still = false;
+    this.last = -Infinity;
+  }
+
   configure() {
     const {
       W,
@@ -258,34 +268,38 @@ export class LotusRainScene {
     const t = reduced ? 1.8 : (now - state.motifCreateTime) * 0.001;
     const opacity = smooth(clamp(t / 1.45, 0, 1));
     if (this.art.style.opacity !== String(opacity)) this.art.style.opacity = String(opacity);
+    // 静荷只在水面有触碰时重画动态层，最后一帧清除残纹。
+    if (!this.raining && !this.rings.length) return;
     c.clearRect(0, 0, W, H);
     c.save();
     c.translate(x, y);
     c.scale(scale, scale);
     c.strokeStyle = this.dark ? '#bbd7cd' : '#343b32';
     c.fillStyle = this.dark ? '#e0ece8' : '#fffdf4';
-    // 细雨在纸面两侧错开，中央留给输入和题句。
-    for (let i = 0; i < 36; i++) {
-      const phase = (i * 0.618 + t * (0.35 + (i % 7) * 0.046)) % 1;
-      const u = (i % 3 === 0 ? 230 : 1000) + ((i * 271) % 830);
-      const v = 190 + ((i * 113) % 510) + phase * 87;
-      c.beginPath();
-      c.moveTo(u, v);
-      c.lineTo(u - 3, v + 11 + (i % 19));
-      c.lineWidth = 1;
-      c.globalAlpha = opacity * 0.16 * Math.sin(Math.PI * phase);
-      c.stroke();
-    }
-    dew(c, t, opacity, state.dark, scale);
-    for (let i = 0; i < 5; i++) {
-      const age = (t * 0.31 + i * 0.37) % 1;
-      ripple(
-        c,
-        418 + i * 170,
-        727 + ((i * 71) % 109),
-        8 + age * 48,
-        opacity * 0.23 * Math.sin(Math.PI * age),
-      );
+    if (this.raining) {
+      // 细雨在纸面两侧错开，中央留给输入和题句。
+      for (let i = 0; i < 36; i++) {
+        const phase = (i * 0.618 + t * (0.35 + (i % 7) * 0.046)) % 1;
+        const u = (i % 3 === 0 ? 230 : 1000) + ((i * 271) % 830);
+        const v = 190 + ((i * 113) % 510) + phase * 87;
+        c.beginPath();
+        c.moveTo(u, v);
+        c.lineTo(u - 3, v + 11 + (i % 19));
+        c.lineWidth = 1;
+        c.globalAlpha = opacity * 0.16 * Math.sin(Math.PI * phase);
+        c.stroke();
+      }
+      dew(c, t, opacity, state.dark, scale);
+      for (let i = 0; i < 5; i++) {
+        const age = (t * 0.31 + i * 0.37) % 1;
+        ripple(
+          c,
+          418 + i * 170,
+          727 + ((i * 71) % 109),
+          8 + age * 48,
+          opacity * 0.23 * Math.sin(Math.PI * age),
+        );
+      }
     }
     this.rings = this.rings.filter((r) => now - r.start < 1800 && !reduced);
     for (const ring of this.rings) {

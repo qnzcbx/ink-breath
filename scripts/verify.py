@@ -86,7 +86,8 @@ with sync_playwright() as p:
         page.evaluate("a.setMotif('auto');a.setText('荷叶听雨')");tick(page,12)
         page.wait_for_selector('.ink-lotus-rain[data-ready=true]',state='attached')
         assert page.evaluate('a.stats.rain && a.stats.lotus')
-        page.evaluate("a.env.pondScene.hit(430,465,10,10)")
+        tick(page,1)
+        page.evaluate("a.env.pondScene.hit(430,490,10,10)")
         assert page.evaluate('a.env.pondScene.lotusRain.rings.length')>0
         page.evaluate("a.setTheme('dark')")
         assert page.evaluate("!a.env.pondCanvas.style.filter")
@@ -100,13 +101,15 @@ with sync_playwright() as p:
         for i in range(9):
             page.mouse.move(box['x']+3+r['x']+r['w']*i/8,box['y']+3+r['y']+r['h']/2,steps=5)
         assert alpha()<before
-        page.evaluate("a.setText('荷叶')");tick(page,12)
-        page.mouse.move(box['x']+3+768*.748-20,box['y']+3+560*.862)
-        page.mouse.move(box['x']+3+768*.748+20,box['y']+3+560*.862,steps=4)
-        assert page.evaluate('a.env.pondScene.leaves[0].vel')!=0
+        page.evaluate("a.setText('鱼戏莲叶')");tick(page,12)
+        page.mouse.move(box['x']+3+768*.72-20,box['y']+3+560*.82)
+        page.mouse.move(box['x']+3+768*.72+20,box['y']+3+560*.82,steps=4)
+        assert page.evaluate('a.env.pondScene.curl.vel')!=0
         page.mouse.click(box['x']+100,box['y']+100)
         page.evaluate("a.dropInk(.2,.3);a.setTheme('dark')")
-        assert page.evaluate("a.env.pondCanvas.style.filter.includes('invert')")
+        assert page.evaluate("!a.env.pondCanvas.style.filter")
+        page.evaluate("a.setText('雨')")
+        assert page.evaluate("a.stats.rain && !a.stats.lotus && a.env.pondCanvas.style.filter.includes('invert')")
         page.evaluate("host.style.width='500px';host.style.height='380px'")
         page.wait_for_function('a.stats.dimensions[0]===500',polling=50)
         assert page.evaluate('b.stats.dimensions')==[400,320]

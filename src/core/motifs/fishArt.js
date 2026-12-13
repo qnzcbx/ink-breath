@@ -1,3 +1,4 @@
+import { rippleInk } from './waterInk';
 import { fishModel, spine, samples } from './fishModel.js';
 import { cubic, noise, randomFor } from './plumModel.js';
 
@@ -24,7 +25,7 @@ const themes = [
 // 莲下的鱼用淡墨分水，保留眼部与鳃后的少量重墨。
 const pondThemes = [
   { ...themes[0], ink: '#302e2a', wash: '#776852', belly: '#f5eee1' },
-  { ...themes[1], ink: '#abc0b8', wash: '#7d9996', belly: '#526566' },
+  { ...themes[1], ink: '#a7aaa8', wash: '#747d80', belly: '#41494d', paper: '#23282b', reed: '#929894' },
 ];
 const models = new Map();
 const banks = new Map();
@@ -519,21 +520,11 @@ function face(c, p, body, alpha, lead) {
   }
 }
 
-// 沿波弧两端收淡，避免暗底上留下齐整的亮线断口。
-function rippleInk(c, color, from, to) {
-  const ink = c.createLinearGradient(...from, ...to);
-  ink.addColorStop(0, color + '00');
-  ink.addColorStop(0.24, color);
-  ink.addColorStop(0.68, color);
-  ink.addColorStop(1, color + '00');
-  return ink;
-}
-
-// 破开的水光沿水平方向铺开。莲池仍用原底稿，暗色浅底单独缓存。
+// 浅色共用同一份水光。两种夜景各按自己的色板缓存，避免切景时串色。
 const pools = new Map();
-function pool(p, quiet = false) {
-  const key = quiet ? 'dark-shallows' : p;
-  if (pools.has(key)) return pools.get(key);
+function pool(p) {
+  if (pools.has(p)) return pools.get(p);
+  const quiet = p !== themes[0];
   const paper = document.createElement('canvas');
   paper.width = 864;
   paper.height = 346;
@@ -575,7 +566,7 @@ function pool(p, quiet = false) {
       (0.13 + 0.58 * r()) * (light ? 0.71 : 0.1) * (quiet ? 0.62 : 1),
     );
   }
-  pools.set(key, paper);
+  pools.set(p, paper);
   return paper;
 }
 
@@ -586,7 +577,7 @@ function shallows(c, p, body, pose) {
   c.translate(x, y + 24);
   c.rotate(-0.095);
   c.globalAlpha = pose.alpha * (dark ? 0.56 : 0.85);
-  c.drawImage(pool(p, dark), -432, -173);
+  c.drawImage(pool(p), -432, -173);
   // 胸鳍下的浅波向外展开，随前一次划水的余势消退。
   const layers = dark ? 2 : 3;
   for (let i = 0; i < layers; i++) {
@@ -612,29 +603,29 @@ function shallows(c, p, body, pose) {
 
 function wake(c, p, pose) {
   const { beat, angle, alpha, pond } = pose;
-  const darkShallows = !pond && p === themes[1];
+  const nightPond = p === pondThemes[1];
+  const quiet = nightPond || p === themes[1];
   for (let j = 0; j < 6; j++) {
-    if (darkShallows && j % 3 === 2) continue;
+    if (quiet && j % 3 === 2) continue;
     const phase = (beat * 0.13 + j * 0.172) % 1;
     const radius = 32 + phase * 108;
     const start = j % 2 === 0 ? 0.22 : 3.36;
+    const x = Math.cos(angle) * radius * (pond ? 0.22 : 0.66);
+    const y = Math.sin(angle) * radius * (pond ? 0.22 : 0.66);
+    const rx = radius * (pond ? 2.06 : 1.65), ry = radius * 0.38;
+    const end = start + 1.89;
     c.beginPath();
-    c.ellipse(
-      Math.cos(angle) * radius * (pond ? 0.22 : 0.66),
-      Math.sin(angle) * radius * (pond ? 0.22 : 0.66),
-      radius * (pond ? 2.06 : 1.65),
-      radius * 0.38,
-      pond ? -0.034 : -0.14,
-      start,
-      start + 1.89,
-    );
-    c.strokeStyle = j % 3 ? p.wash : p.paper;
+    c.ellipse(x, y, rx, ry, pond ? -0.034 : -0.14, start, end);
+    const color = j % 3 ? p.wash : p.paper;
+    c.strokeStyle = nightPond
+      ? rippleInk(c, color, [x + rx * Math.cos(start), y], [x + rx * Math.cos(end), y])
+      : color;
     c.lineWidth = 1.15 + j * 0.17;
     c.globalAlpha = alpha * Math.sin(phase * Math.PI) * (j % 3 ? (pond ? 0.29 : 0.165) : 0.78);
-    if (darkShallows) c.globalAlpha *= 0.6;
+    if (quiet) c.globalAlpha *= 0.6;
     c.stroke();
     // 莲下的浅波在吻端断开，较宽的淡墨与窄亮边沿同一道弧扩散。
-    if (pond && j % 3) {
+    if (pond && !nightPond && j % 3) {
       c.save();
       c.globalAlpha *= 0.36;
       c.lineWidth *= 3.7;
@@ -687,8 +678,8 @@ export function paintFish(c, pose, dark) {
   if (!pond) shallows(c, p, body, pose);
   else {
     const [x, y] = at(0.43);
-    c.globalAlpha = alpha * 0.38;
-    c.drawImage(pool(themes[+dark]), x - 410, y - 101, 820, 264);
+    c.globalAlpha = alpha * (dark ? 0.3 : 0.38);
+    c.drawImage(pool(dark ? p : themes[0]), x - 410, y - 101, 820, 264);
   }
   wake(c, p, pose);
   const contours = [];
@@ -753,8 +744,8 @@ export function paintFish(c, pose, dark) {
   if (pond) {
     // 头部积墨，向尾柄退晕。渐变两端都随中轴更新。
     const depth = c.createLinearGradient(...at(0), ...at(0.94));
-    depth.addColorStop(0, p.ink + 'ab');
-    depth.addColorStop(0.32, p.ink + '55');
+    depth.addColorStop(0, p.ink + (dark ? '92' : 'ab'));
+    depth.addColorStop(0.32, p.ink + (dark ? '41' : '55'));
     depth.addColorStop(1, p.ink + '03');
     c.fillStyle = depth;
     c.globalAlpha = alpha;

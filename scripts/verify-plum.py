@@ -94,7 +94,7 @@ with sync_playwright() as p:
       if(a.stats.motif!=='梅'||a.stats.lotus)return false;
       a.setMotif('auto');
       if(a.stats.motif!=='鱼'||!a.stats.lotus)return false;
-      for(const [text, expected] of [['雪',''],['梅雨','雨'],['竹影入窗','竹'],['山有清风','山'],['寒梅','梅']]){
+      for(const [text, expected] of [['雪',''],['梅雨','雨'],['疏竹曳影','竹'],['山有清风','山'],['寒梅','梅']]){
         a.setText(text);
         if(a.stats.motif!==expected)return false;
       }

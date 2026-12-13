@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { build } from 'vite';
 
 const scene = process.argv[2] ?? 'lotus-fish';
-const phrase = new Map([['lotus-fish', '鱼戏莲叶'], ['shrimp', '墨虾戏水'], ['horse', '骏马踏风']]).get(scene);
+const phrase = new Map([['lotus-fish', '鱼戏莲叶'], ['shrimp', '群虾戏水'], ['horse', '骏马踏风']]).get(scene);
 if (!phrase) throw new Error('Expected lotus-fish, shrimp or horse');
 const target = `artifacts/${scene}.html`;
 

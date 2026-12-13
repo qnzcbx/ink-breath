@@ -26,7 +26,7 @@ def homepage(browser, backend, sizes):
     page.goto(HTML)
     page.wait_for_selector('.ink-breath-root[data-shrimp]', state='attached')
     page.evaluate('document.fonts.ready')
-    assert page.locator('#phrase').input_value() == '墨虾戏水'
+    assert page.locator('#phrase').input_value() == '群虾戏水'
     assert page.evaluate("!!document.querySelector('.ink-breath-layer').getContext('webgl2')") == (backend=='webgl')
     page.evaluate('__tick(1,4100)')
     for w, h in sizes:
@@ -35,7 +35,7 @@ def homepage(browser, backend, sizes):
         page.evaluate('__tick(1,80)')
         assert page.evaluate("""() => {
             const buttons = [...document.querySelectorAll('.example')];
-            return buttons.length === 7 && buttons.every(b => {
+            return buttons.length === 8 && buttons.every(b => {
                 const {left,right,height} = b.getBoundingClientRect();
                 return left>=0 && right<=innerWidth && height<32;
             }) && document.documentElement.scrollWidth<=innerWidth;
@@ -47,7 +47,7 @@ def homepage(browser, backend, sizes):
             page.locator('#themeBtn').evaluate('b=>b.click()')
             page.evaluate('__tick(1,90)')
         print(backend, w, h, 'passed', flush=True)
-    for phrase, selector in [('鱼戏莲叶','data-lotus-fish'), ('鱼游浅底','data-fish'), ('墨虾戏水','data-shrimp')]:
+    for phrase, selector in [('鱼戏莲叶','data-lotus-fish'), ('鱼游浅底','data-fish'), ('群虾戏水','data-shrimp')]:
         page.locator(f'[data-phrase="{phrase}"]').evaluate('b=>b.click()')
         page.evaluate('__tick(1,120)')
         assert page.locator(f'.ink-breath-root[{selector}]').count() == 1

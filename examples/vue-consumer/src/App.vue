@@ -55,7 +55,7 @@ if (new URLSearchParams(location.search).has('test')) Object.assign(window, {
       <p v-for="(message, i) in errors" :key="i" role="alert">{{ message }}</p>
     </section>
     <aside v-if="secondary" class="secondary">
-      <InkScene text="竹影入窗" motif="bamboo" renderer="canvas" :auto-ink="false" @ready="ready('secondary', $event)" @error="error" />
+      <InkScene text="疏竹曳影" motif="bamboo" renderer="canvas" :auto-ink="false" @ready="ready('secondary', $event)" @error="error" />
     </aside>
   </main>
 </template>

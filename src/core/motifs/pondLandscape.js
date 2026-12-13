@@ -16,8 +16,9 @@ function ridge(c, p, r, x, y, w, h, seed, weight) {
   const path = contour([...crest, [x + w, y + 26], [x - w, y + 26]]);
   c.clip(path);
   const g = c.createLinearGradient(x, y - h, x - 6, y + 5);
-  g.addColorStop(0, p.vein);
-  g.addColorStop(0.58, p.leaf + '45');
+  // 夜山将墨色留在山腹，山脊只露出淡淡的起伏。
+  g.addColorStop(0, p.night ? p.vein + '99' : p.vein);
+  g.addColorStop(0.58, p.leaf + (p.night ? '68' : '45'));
   g.addColorStop(1, p.leaf + '00');
   c.globalAlpha = weight;
   c.fillStyle = g;
@@ -32,14 +33,14 @@ function ridge(c, p, r, x, y, w, h, seed, weight) {
       3 + r() * 17,
       1 + r() * 9,
       j % 3 ? p.vein : p.paper,
-      weight * (1 - depth) * 0.34 * r() * Math.max(0, Math.min(1, (y - b) / 37)),
+      weight * (1 - depth) * (p.night ? 0.14 : 0.34) * r() * Math.max(0, Math.min(1, (y - b) / 37)),
       r() - 0.4,
     );
   }
   c.restore();
   for (let i = 0; i < crest.length; i += 2) {
     const [a, b] = crest[i];
-    dot(c, a, b + 2, 2 + r() * 5, 1 + r() * 5, p.leaf, (weight * 0.38 * Math.max(0, y - b)) / h);
+    dot(c, a, b + 2, 2 + r() * 5, 1 + r() * 5, p.leaf, (weight * (p.night ? 0.17 : 0.38) * Math.max(0, y - b)) / h);
     if (i % 4 === 0)
       dot(
         c,
@@ -48,13 +49,14 @@ function ridge(c, p, r, x, y, w, h, seed, weight) {
         3 + r() * 14,
         2 + r() * 10,
         p.leaf,
-        (weight * r() * 0.37 * Math.max(0, y - b)) / h,
+        (weight * r() * (p.night ? 0.21 : 0.37) * Math.max(0, y - b)) / h,
       );
   }
 }
 
 function grove(c, p, r) {
   const base = 365;
+  const bark = p.night ? p.water : p.vein;
   // 点苔与碎墨连成低岸，树冠疏处露出细枝。
   for (let i = 0; i < 380; i++) {
     const x = r() * 335 + 142,
@@ -80,8 +82,8 @@ function grove(c, p, r) {
         [tip, base - h],
       ],
       1.25,
-      p.vein,
-      0.28,
+      bark,
+      p.night ? 0.19 : 0.28,
     );
     for (let i = 0; i < 11; i++) {
       const side = i % 2 ? 1 : -1,
@@ -98,8 +100,8 @@ function grove(c, p, r) {
           [ex, ey],
         ],
         0.73,
-        p.vein,
-        0.16,
+        bark,
+        p.night ? 0.11 : 0.16,
       );
       for (let j = 0; j < 23; j++) {
         const a = r() * TAU,
@@ -110,8 +112,8 @@ function grove(c, p, r) {
           ey + Math.sin(a) * d * 0.42,
           1 + r() * 4,
           0.7 + r() * 2.2,
-          j % 6 ? p.vein : p.paper,
-          r() * 0.124,
+          j % 6 ? bark : p.paper,
+          r() * (p.night ? 0.085 : 0.124),
           r() - 0.5,
         );
       }
@@ -138,7 +140,7 @@ function grove(c, p, r) {
       6 + r() * 88,
       0.38 + r() * 1.6,
       i % 4 ? p.light : p.vein,
-      r() * 0.14,
+      r() * (p.night ? 0.043 : 0.14),
     );
   }
 }
@@ -189,6 +191,10 @@ function reflections(p) {
         u = (r() - 0.5) * 2;
       const a = x + rx * u * (1 - v * 0.41) + 5 * Math.sin(v * 12);
       const b = y + v * ry;
+      // 细梗的倒影笔数集中，用深浅不一的水隙断开，末端比叶影更快隐去。
+      const depth = p.night && rx < 12
+        ? (1 - v) ** 2 * (0.045 + 0.32 * Math.sin(v * 16 + x) ** 2)
+        : (1 - v) * (p.night ? 0.57 : 1);
       dot(
         c,
         a,
@@ -196,13 +202,13 @@ function reflections(p) {
         1 + r() * (rx < 12 ? 9 : 42),
         0.4 + r() * 2.8,
         i % 5 ? p.leaf : p.light,
-        opacity * (1 - v) * (0.36 + r() * 0.64),
+        opacity * depth * (0.36 + r() * 0.64),
         0.025 * Math.sin(i),
       );
     }
   }
   for (let j = 0; j < 96; j++)
-    dot(c, 130 + r() * 510, 44 + r() * 102, r() * 66, r() * 2, p.glint, r() * 0.5);
+    dot(c, 130 + r() * 510, 44 + r() * 102, r() * 66, r() * 2, p.glint, r() * (p.night ? 0.12 : 0.5));
   return c.canvas;
 }
 

@@ -24,7 +24,7 @@ with sync_playwright() as p:
       container.style.cssText = 'position:relative;width:1050px;height:740px';
       document.body.append(container);
       window.ink = new Engine({container, renderer:'canvas',autoInk:false});
-      ink.setText('竹影入窗');
+      ink.setText('疏竹曳影');
     }""")
     page.wait_for_selector('.ink-bamboo[data-ready=true]', state='attached')
     tick(page, 3)
@@ -90,10 +90,10 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(BASE + '/examples/vanilla/')
-    page.locator('.example[data-phrase="竹影入窗"]').click()
+    page.locator('.example[data-phrase="疏竹曳影"]').click()
     page.locator('#themeBtn').click()
     page.wait_for_selector('.ink-bamboo[data-ready=true]')
-    page.locator('#phrase').fill('竹影入窗')
+    page.locator('#phrase').fill('疏竹曳影')
     page.locator('#phrase').press('Enter')
     page.wait_for_timeout(1300)
     page.screenshot(path=OUT / 'mobile.png', timeout=90000)

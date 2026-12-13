@@ -60,7 +60,7 @@ with sync_playwright() as p:
     assert page.evaluate('ink.stats.time') - born > 50000
     page.evaluate("ink.setText('山有清风')")
     assert page.evaluate('ink.env.state.motifCreateTime') == born
-    page.evaluate("ink.setText('竹影入窗');ink.setText('山有清风')")
+    page.evaluate("ink.setText('疏竹曳影');ink.setText('山有清风')")
     assert page.evaluate('ink.env.state.motifCreateTime') > born
     page.evaluate('ink.dropInk(.2,.75);ink.destroy()')
     assert not errors, errors

@@ -1,5 +1,6 @@
 import { cubic, mix, randomFor, noise, TAU } from './plumModel.js';
 import { surface, contour, line, dot, stem, mist } from './lotusRainArt.js';
+import { rippleInk } from './waterInk';
 import { landscape } from './pondLandscape.js';
 export { drawPondWater } from './pondLandscape.js';
 
@@ -18,17 +19,18 @@ const themes = [
     silk: '#fff8f2',
   },
   {
-    paper: '#171e20',
-    ink: '#b5c9c2',
-    leaf: '#78958a',
-    rim: '#e4b98c',
-    vein: '#dae5d7',
-    light: '#e2e5d9',
-    water: '#98bcb9',
-    glint: '#586e6b',
-    blush: '#c77491',
-    tip: '#9d3f63',
-    silk: '#ead2c8',
+    night: true,
+    paper: '#191d1f',
+    ink: '#929b99',
+    leaf: '#626e6e',
+    rim: '#a5aaa3',
+    vein: '#a8afab',
+    light: '#d2d4cd',
+    water: '#828b8e',
+    glint: '#697375',
+    blush: '#bd8492',
+    tip: '#955669',
+    silk: '#d8c7c1',
   },
 ];
 const cache = new Map();
@@ -193,6 +195,25 @@ function veins(c, p, r, center, ends, strength) {
       Math.atan2(end[1] - center[1], end[0] - center[0]),
     );
     const weight = strength * (i % 3 === 1 ? 0.43 : 1) * (0.8 + 0.42 * r());
+    if (p.night) {
+      // 月光只照到部分隆起的主脉。细脉用单笔收在叶中，不再平行勾白。
+      const main = ends === ribs && i % 3 !== 1;
+      line(c, pts.slice(1, main ? 37 : 29), 0.98, p.vein, weight * (main ? 0.31 : 0.18));
+      if (main || center === hub) {
+        // 叶脐积墨，叶筋一侧受光，到叶缘分叉处逐渐散掉。
+        line(c, pts.slice(0, 24).map(([x, y]) => [x - 1, y + 0.6]), 1.2, p.paper, weight * 0.17);
+        line(c, pts.slice(0, 14), 1.3, p.light, weight * 0.16);
+      }
+      if (main) {
+        for (const j of [14, 25]) {
+          const side = ends[(i + (j % 2 ? 1 : -1) + ends.length) % ends.length];
+          const fork = mix(pts[j + 4], side, 0.3);
+          const branch = [pts[j], mix(fork, pts[j + 2], 0.4), fork, mix(fork, side, 0.15)];
+          line(c, branch, 0.83, p.vein, weight * 0.17);
+        }
+      }
+      continue;
+    }
     line(c, pts, 0.86, p.vein, 0.17 * weight);
     line(c, pts.slice(0, 12), 1.5, p.vein, 0.2 * weight);
     line(
@@ -242,17 +263,17 @@ function leaf(c, p, r, rim, center, ends, alpha, back = false) {
   base.addColorStop(1, p.leaf + (back ? '25' : '32'));
   fill(c, path, base, alpha);
   if (back) {
-    wash(c, p, 1340, 734, 153, 119, 0.75, p.light);
+    wash(c, p, 1340, 734, 153, 119, p.night ? 0.36 : 0.75, p.light);
     wash(c, p, 1265, 727, 82, 150, 0.21, p.leaf, 0.85);
     wash(c, p, 1230, 738, 35, 130, 0.15, p.ink, 0.65);
     wash(c, p, ...hub, 66, 43, 0.22, p.leaf);
-    wash(c, p, 1342, 713, 60, 65, 0.51, p.light);
+    wash(c, p, 1342, 713, 60, 65, p.night ? 0.24 : 0.51, p.light);
     wash(c, p, 1419, 634, 43, 85, 0.48, p.paper, 0.59);
   } else {
     wash(c, p, left + 0.42 * w, top + 0.52 * h, 0.47 * w, 0.43 * h, 0.53 * alpha);
     wash(c, p, left + 0.58 * w, top + 0.36 * h, 0.17 * w, 0.61 * h, 0.21 * alpha, p.ink, 0.45);
-    wash(c, p, left + 0.88 * w, top + 0.23 * h, 0.24 * w, 0.35 * h, 0.64 * alpha, p.light);
-    wash(c, p, left + 0.23 * w, top + 0.72 * h, 0.14 * w, 0.34 * h, 0.44 * alpha, p.light, 0.6);
+    wash(c, p, left + 0.88 * w, top + 0.23 * h, 0.24 * w, 0.35 * h, (p.night ? 0.44 : 0.64) * alpha, p.light);
+    wash(c, p, left + 0.23 * w, top + 0.72 * h, 0.14 * w, 0.34 * h, (p.night ? 0.31 : 0.44) * alpha, p.light, 0.6);
   }
   for (let i = 0; i < 380; i++) {
     const x = left + w * r(),
@@ -272,7 +293,7 @@ function leaf(c, p, r, rim, center, ends, alpha, back = false) {
   }
   veins(c, p, r, center, ends, alpha * (back ? 0.82 : ends === ribs ? 1.45 : 1.22));
   c.restore();
-  c.globalAlpha = 0.2 * alpha;
+  c.globalAlpha = (p.night ? 0.07 : 0.2) * alpha;
   c.strokeStyle = p.vein;
   c.lineWidth = 0.8;
   c.stroke(path);
@@ -329,10 +350,28 @@ function dew(c, p, x, y, size) {
   g.addColorStop(0.55, p.ink + '59');
   g.addColorStop(0.87, p.light + 'b9');
   g.addColorStop(1, p.light);
-  dot(c, 0, 0, 6.8, 4.5, g, 0.93);
-  dot(c, -2.4, -1.9, 1.88, 1.14, '#fffef9', 0.98);
-  dot(c, 3, 2.1, 1.4, 0.7, p.light, 0.88);
+  dot(c, 0, 0, 6.8, 4.5, g, p.night ? 0.57 : 0.93);
+  dot(c, -2.4, -1.9, 1.88, 1.14, p.night ? p.light : '#fffef9', p.night ? 0.68 : 0.98);
+  dot(c, 3, 2.1, 1.4, 0.7, p.light, p.night ? 0.33 : 0.88);
   c.restore();
+}
+
+// 卷叶受光沿左侧浅折到右上翻边断续铺开，中央凹面以湿墨压深。
+// 使用独立的随机序列，只在生成暗色主叶缓存时画一次。
+function moonlitFace(c, p) {
+  wash(c, p, 1186, 697, 152, 89, 0.52, p.paper, 0.38);
+  wash(c, p, 1093, 607, 68, 157, 0.34, p.paper, -0.71);
+  wash(c, p, 1227, 543, 115, 85, 0.34, p.light, -0.23);
+  wash(c, p, 1375, 625, 145, 37, 0.32, p.light, -0.67);
+  wash(c, p, 1009, 740, 133, 28, 0.31, p.light, -0.13);
+  const r = randomFor('moonlit-face');
+  for (let i = 0; i < 680; i++) {
+    const x = 916 + r() * 555, y = 515 + r() * 328;
+    const slope = Math.atan2(y - 743, x - 1215);
+    const tone = noise(x * 0.047, y * 0.056, 42);
+    dot(c, x, y, 2 + r() ** 2 * 32, 0.5 + r() * 5, tone < 0.5 ? p.paper : p.light,
+      Math.abs(tone - 0.5) * 0.21, slope + (r() - 0.5) * 0.6);
+  }
 }
 
 function curled(c, p, r) {
@@ -366,6 +405,7 @@ function curled(c, p, r) {
   wash(c, p, 1168, 572, 87, 94, 0.56, p.paper, -0.26);
   wash(c, p, 1008, 799, 115, 54, 0.42, p.ink, -0.2);
   wash(c, p, 1254, 684, 120, 57, 0.18, p.ink, -0.68);
+  if (p.night) moonlitFace(c, p);
   // 叶面低处有一道向右上挑起的亮折，过叶心后变窄，再在右端翻出。
   const ridge = [
     [927, 779],
@@ -400,10 +440,17 @@ function curled(c, p, r) {
     [0.74, '92'],
     [1, '27'],
   ])
-    light.addColorStop(t, p.paper + a);
-  fill(c, edge, light, 1);
-  wash(c, p, 1040, 759, 111, 14, 0.53, p.light, -0.13);
-  wash(c, p, 1355, 674, 88, 24, 0.39, p.light, -0.36);
+    light.addColorStop(t, (p.night ? p.ink : p.paper) + a);
+  fill(c, edge, light, p.night ? 0.75 : 1);
+  if (p.night) {
+    // 折面比叶腹浅，翻起的几处折角压入暗墨，让叶背从卷口下露出来。
+    wash(c, p, 1149, 785, 108, 36, 0.27, p.light, -0.39);
+    wash(c, p, 1091, 807, 48, 31, 0.45, p.paper, -0.33);
+    wash(c, p, 1296, 690, 73, 19, 0.34, p.paper, -0.22);
+    wash(c, p, 1392, 648, 82, 32, 0.24, p.light, -0.48);
+  }
+  wash(c, p, 1040, 759, 111, 14, p.night ? 0.23 : 0.53, p.light, -0.13);
+  wash(c, p, 1355, 674, 88, 24, p.night ? 0.21 : 0.39, p.light, -0.36);
   for (const end of [
     [1044, 844],
     [1070, 813],
@@ -422,6 +469,10 @@ function curled(c, p, r) {
     const pts = Array.from({ length: 25 }, (_, j) =>
       cubic(root, mid, [mid[0], end[1] - 24], end, j / 24),
     );
+    if (p.night) {
+      line(c, pts.slice(2, 24), 1, p.paper, 0.27);
+      continue;
+    }
     line(c, pts, 1, p.vein, 0.14);
     line(
       c,
@@ -432,13 +483,15 @@ function curled(c, p, r) {
     );
   }
   c.restore();
-  wash(c, p, 1052, 751, 135, 28, 0.42, p.light, 0.01);
-  wash(c, p, 1144, 771, 62, 15, 0.49, p.light, -0.18);
-  wash(c, p, 1380, 634, 86, 29, 0.48, p.light, -0.38);
+  wash(c, p, 1052, 751, 135, 28, p.night ? 0.24 : 0.42, p.light, 0.01);
+  wash(c, p, 1144, 771, 62, 15, p.night ? 0.26 : 0.49, p.light, -0.18);
+  wash(c, p, 1380, 634, 86, 29, p.night ? 0.24 : 0.48, p.light, -0.38);
   c.restore();
   for (let k = 0; k < top.length; k += 5) {
     const [x, y] = top[k];
-    line(c, top.slice(k, k + 4 + Math.floor(6 * r())), 0.5 + r() * 0.9, p.rim, 0.11 + r() * 0.54);
+    const length = (p.night ? 1 : 4) + Math.floor(6 * r());
+    const width = 0.5 + r() * 0.9, tone = 0.11 + r() * 0.54;
+    line(c, top.slice(k, k + length), width, p.rim, p.night ? tone * 0.42 : tone);
     dot(c, x, y, 1 + r() * 1.9, r(), p.vein, r() * 0.22);
   }
   // 以纸白勾出卷口，厚薄随折面起伏。
@@ -456,8 +509,14 @@ function curled(c, p, r) {
         k / 17,
       ),
     );
-    line(c, pts, 1.1 + 1.65 * Math.sin(i * 0.47) ** 2, p.light, 0.77);
-    line(c, pts.slice(0, 17), 1.38, p.rim, 0.38 + r() * 0.37);
+    const roll = Math.sin(i * 0.47) ** 2;
+    if (p.night) {
+      const end = 6 + Math.floor(12 * r());
+      if (roll > 0.16) line(c, pts.slice(1, end), 0.8 + roll, p.light, 0.13 + roll * 0.23);
+    } else {
+      line(c, pts, 1.1 + 1.65 * roll, p.light, 0.77);
+      line(c, pts.slice(0, 17), 1.38, p.rim, 0.38 + r() * 0.37);
+    }
   }
   for (const bead of [
     [1066, 737, 1.14],
@@ -481,6 +540,7 @@ function pad(c, p, r, x, y, rx, ry, tilt, strength = 1) {
     return [rx * Math.cos(a) * k, ry * Math.sin(a) * k];
   });
   const path = contour(rim);
+  if (p.night) strength *= 0.78;
   fill(c, path, p.paper, 0.83 * strength);
   fill(c, path, p.leaf, 0.18 * strength);
   c.clip(path);
@@ -493,7 +553,7 @@ function pad(c, p, r, x, y, rx, ry, tilt, strength = 1) {
     rim.filter((_, i) => i % 3 === 0),
     0.59 * strength,
   );
-  dot(c, 0, ry * 0.2, 2.3, 1.6, p.light, 0.96);
+  dot(c, 0, ry * 0.2, 2.3, 1.6, p.light, p.night ? 0.42 : 0.96);
   c.restore();
 }
 
@@ -593,7 +653,7 @@ function background(c, p, r) {
         size,
         r() * 1.9,
         i % 3 ? p.water : p.glint,
-        r() * (i % 3 ? 0.065 : 0.36),
+        r() * (p.night ? (i % 3 ? 0.028 : 0.088) : (i % 3 ? 0.065 : 0.36)),
         r() * 0.048 - 0.024,
       );
     }
@@ -616,7 +676,16 @@ function background(c, p, r) {
           y + 0.158 * radius * Math.sin(a) + 0.7 * noise(i * 0.18, j, 3),
         ];
       });
-      line(c, pts, 0.55 + r() * 1.8, p.water, 0.052 + r() * 0.14);
+      const width = 0.55 + r() * 1.8, tone = 0.052 + r() * 0.14;
+      if (p.night) {
+        // 固定消耗同一组随机数，后续浮叶和花瓣不因省略水纹而变形。
+        if (j % 3 === 0) {
+          const ink = rippleInk(c, p.water, pts[0], pts.at(-1));
+          line(c, pts, Math.max(1.1, width), ink, 0.09 + tone * 0.57);
+        }
+        continue;
+      }
+      line(c, pts, width, p.water, tone);
       line(
         c,
         pts.slice(3, 36).map(([a, b]) => [a, b + 1.7]),
@@ -643,7 +712,7 @@ function background(c, p, r) {
       [1165, 849],
     ],
     2,
-    0.73,
+    p.night ? 0.42 : 0.73,
   );
   pad(c, p, r, 1186, 526, 72, 22, 0.04);
   stem(

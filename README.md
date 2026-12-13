@@ -85,12 +85,12 @@ pnpm dev
 
 开启 `interactive` 时，轻点或划过山体会泛起一缕薄雾，约两秒后散去。触碰竹景会带动附近的叶片短暂偏转，竹竿和主枝保持稳定。雾与叶动都不擦除背景，即使未输入文字，显式指定的山、竹也能响应。划过书法仍可拂去文字，轻点留白仍可落墨。
 
-### 竹影入窗
+### 疏竹曳影
 
-选择 `bamboo` 或在自动模式下输入“竹影入窗”即可显示竹景。Vanilla 示例的设置面板会在竹景出现后显示构图、画法与微风开关。
+选择 `bamboo` 或在自动模式下输入“疏竹曳影”即可显示竹景。Vanilla 示例的设置面板会在竹景出现后显示构图、画法与微风开关。
 
 ```vue
-<InkScene motif="bamboo" text="竹影入窗" :bamboo="{ view: 'home', mode: 'ink', breeze: true }" />
+<InkScene motif="bamboo" text="疏竹曳影" :bamboo="{ view: 'home', mode: 'ink', breeze: true }" />
 ```
 
 Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.configure({ bamboo: { breeze: false } })` 单独关闭微风。Vue 替换整个对象时省略的字段恢复默认值。
@@ -130,6 +130,8 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 
 远山、岸树、荷影与卷叶分别按明暗主题缓存。鱼层先画两岸和荷影，再画鱼身。水中的叶影和梗影由断续横笔铺成，随水波轻轻错动。上层的卷叶、花苞、贴水浮叶和底部近叶遮住经过的鱼。入场与触碰涟漪结束后，荷层停止重绘，游鱼和水影继续活动。参考图只用于构图，运行时不加载。
 
+暗色莲池以银灰分染卷叶与鱼背，花尖点淡胭脂。水纹在两端收淡，荷梗倒影随水断续。题字静置后仍保留较深的笔迹，划过时可继续拂散。
+
 运行 `node scripts/build-lotus-fish.mjs` 生成可离线打开的 `artifacts/lotus-fish.html`，默认显示「鱼戏莲叶」。运行 `python scripts/verify-lotus-fish.py` 通过 Playwright 检查离线加载、场景切换、荷叶触碰和明暗主题。各尺寸截图及穿叶过程保存在 `test-results/pond/`。
 
 ### 骏马踏风
@@ -144,9 +146,9 @@ V2 沿用 V1 的骨链、轮廓与毛束。对照[中国美术馆展出的《奔
 
 运行 `pnpm dev --port 5173` 后执行 `python scripts/verify-horse.py`，可检查首页切换、响应式布局、风层和资源清理。截图写入 `test-results/horse-live/`。执行 `node scripts/build-lotus-fish.mjs horse` 可生成默认展示骏马的离线首页 `artifacts/horse.html`。
 
-### 墨虾戏水
+### 群虾戏水
 
-在首页点「墨虾戏水」，或输入「群虾戏水」「蝦戏清波」等含「虾」「蝦」的题句。鱼虾同句沿用鱼景。固定虾景可调用 `ink.setMotif('shrimp')`，Vue 使用 `<InkScene motif="shrimp" text="墨虾戏水" interactive />`。
+在首页点「群虾戏水」，或输入「墨虾戏水」「蝦戏清波」等含「虾」「蝦」的题句。鱼虾同句沿用鱼景。固定虾景可调用 `ink.setMotif('shrimp')`，Vue 使用 `<InkScene motif="shrimp" text="群虾戏水" interactive />`。
 
 桌面沿左侧和下方布置五只虾，紧凑布局改为三只，保留近岸草石。虾头、六节腹甲、尾扇和岸景按明暗主题缓存。长须和尾节各自缓动，触碰虾身会轻轻退游。开启系统的减少动态效果选项后，墨虾和水纹保持静止。
 

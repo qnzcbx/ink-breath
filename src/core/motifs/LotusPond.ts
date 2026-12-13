@@ -2,6 +2,7 @@ import type { InkRuntime } from "../types";
 // 实例依赖由 env 注入。
 import { clamp, lerp, smooth } from "../math";
 import { pondLayout, type LotusFishArt } from "./PondComposition";
+import { rippleInk } from "./waterInk";
 import { lotusFishArt } from "./lotusFishArt.js";
 import { LotusRainScene } from "./LotusRain";
 
@@ -258,7 +259,7 @@ class InkPond {
       const u=(x-view.x)/view.scale, v=(y-view.y)/view.scale;
       if(Math.hypot((u-1205)/244, (v-705+(u-1205)*.29)/95)<1)
         this.leaves[0].vel+=clamp(dx*.002+dy*.003,-.07,.07);
-      if(v>535 && Math.hypot(dx,dy)>7 && this.rings.length<9)this.addRing(x,y,.23);
+      if(v>535 && Math.hypot(dx,dy)>7 && this.rings.length<(env.state.dark ? 4 : 9))this.addRing(x,y,.23);
       return;
     }
     for(let leaf of this.leaves){let p=this.pos(leaf),dist=Math.hypot((x-p.x)/1.25,(y-p.y)/.65);
@@ -344,6 +345,17 @@ class InkPond {
   }
   ripple(c: CanvasRenderingContext2D,ring: any){let t=ring.age/ring.life,s=smooth(clamp(t,0,1)),radius=4+s*47;
     c.save();c.translate(ring.x,ring.y);c.scale(1,.32);
+    if (this.lotusFish && env.state.dark) {
+      // 夜水只留一道断波，不与鱼尾和荷梗的浅纹重复勾边。
+      c.beginPath();
+      c.arc(0, 0, radius, .24, Math.PI - .15);
+      c.strokeStyle = rippleInk(c, '#919999', [-radius, 0], [radius, 0]);
+      c.globalAlpha *= ring.alpha * (1 - t) * .7;
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.restore();
+      return;
+    }
     for(let j=0;j<2;j++){c.beginPath();const rr=radius*(1+j*.36);
       c.ellipse(0,0,rr,rr,-.08,.20+Math.sin(ring.x*.02)*.3,Math.PI*1.38);
       c.strokeStyle=`rgba(26,40,36,${ring.alpha*(1-t)*(.62-j*.24)})`;c.lineWidth=.75+j*.22;c.stroke();}

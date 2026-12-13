@@ -146,7 +146,7 @@ with sync_playwright() as p:
     results['unsupportedWebGL']={'auto':'canvas fallback','forced':'error emitted; no leaked resources','recovery':'passed'}
     page.close()
 
-    cases=[('idle',{'motif':'none','text':''}),('lotus-fish',{'motif':'lotus-fish','text':''}),('mountain',{'motif':'auto','text':'山有清风'}),('bamboo',{'motif':'auto','text':'竹影入窗'}),('glyph',{'motif':'none','text':'心有所念'}),('dark',{'motif':'lotus-fish','text':'鱼戏莲叶','theme':'dark'})]
+    cases=[('idle',{'motif':'none','text':''}),('lotus-fish',{'motif':'lotus-fish','text':''}),('mountain',{'motif':'auto','text':'山有清风'}),('bamboo',{'motif':'auto','text':'疏竹曳影'}),('glyph',{'motif':'none','text':'心有所念'}),('dark',{'motif':'lotus-fish','text':'鱼戏莲叶','theme':'dark'})]
     cases.append(('plum', {'motif':'plum','text':'梅枝映雪'}))
     if os.getenv('INK_PLUM_ONLY') == '1':
         cases = [(name, values) for name, values in cases if name == 'plum']

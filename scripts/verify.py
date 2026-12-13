@@ -26,7 +26,7 @@ results={'baselineSha256':hashlib.sha256((ROOT/'tasks/assets/ink-breath-v4.4.htm
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=CHROME,headless=True,args=['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-accelerated-2d-canvas'])
     context=browser.new_context(device_scale_factor=1)
-    cases=[('idle',''),('mountain','山有清风'),('bamboo','竹影入窗'),('fish','鱼游浅底'),('lotus-rain','荷叶听雨'),('lotus-fish','鱼戏莲叶'),('dark','鱼戏莲叶'),('mobile','鱼戏莲叶')]
+    cases=[('idle',''),('mountain','山有清风'),('bamboo','疏竹曳影'),('fish','鱼游浅底'),('lotus-rain','荷叶听雨'),('lotus-fish','鱼戏莲叶'),('dark','鱼戏莲叶'),('mobile','鱼戏莲叶')]
     for renderer in ['webgl','canvas']:
         for case,text in cases:
             for side in ['baseline','demo']:
@@ -36,7 +36,9 @@ with sync_playwright() as p:
                 page.evaluate('document.fonts.ready')
                 if case=='dark':page.locator('#themeBtn').evaluate("el=>el.click()")
                 if case=='idle' and side=='demo':page.evaluate("document.querySelector('#clearBtn').click();document.querySelector('#toast').classList.remove('show')")
-                if text:page.locator(f'.example[data-phrase="{text}"]').evaluate("el=>el.click()")
+                # 留存的 v4.4 对照页使用当时的竹景名称。
+                phrase = '竹影入窗' if side == 'baseline' and case == 'bamboo' else text
+                if phrase:page.locator(f'.example[data-phrase="{phrase}"]').evaluate("el=>el.click()")
                 if case=='lotus-rain' and side=='demo':
                     page.wait_for_selector('.ink-lotus-rain[data-ready=true]',state='attached')
                 tick(page,12)
@@ -68,7 +70,7 @@ with sync_playwright() as p:
         assert setup[0]['dimensions']==[768,560] and setup[1]['dimensions']==[400,320]
         assert page.evaluate('second.querySelector("span").getBoundingClientRect().top===contentTop')
         assert page.evaluate('__raf()')==2
-        for text,motif in [('山有清风','山'),('竹影入窗','竹'),('鱼游浅底','鱼'),('墨虾戏水','虾'),('骏马踏风','马'),('荷叶听雨','荷'),('鱼戏莲叶','鱼')]:
+        for text,motif in [('山有清风','山'),('疏竹曳影','竹'),('鱼游浅底','鱼'),('群虾戏水','虾'),('骏马踏风','马'),('荷叶听雨','荷'),('鱼戏莲叶','鱼')]:
             page.evaluate('(s)=>a.setText(s)',text);tick(page,12)
             stats=page.evaluate('a.stats'); assert stats['motif']==motif and stats['progress']==1
         assert page.evaluate('a.stats.lotus') and not page.evaluate('a.stats.rain')

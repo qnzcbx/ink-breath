@@ -106,6 +106,24 @@ with sync_playwright() as p:
             }
             background[name]=values;
           }
+          // 同一时间切换主题，验证字形只在暗色莲池保留较高的静置浓度。
+          const lightArt=pond.lotusFish;
+          e.setTheme('dark');
+          const darkArt=pond.lotusFish;
+          e.setText('鱼戏莲叶');
+          __tick(1,4200);
+          if(!darkArt || darkArt===lightArt || e.env.state.opacity!==1)throw Error('night pond reveal');
+          __tick(1,51000);
+          const resting=e.env.state.opacity;
+          if(resting<.7 || resting>=1)throw Error('night pond lettering');
+          for(let i=0;i<2;i++){
+            e.setTheme('light');__tick();
+            if(pond.lotusFish!==lightArt || e.env.state.opacity!==.38)throw Error('day pond restore');
+            e.setTheme('dark');__tick();
+            if(pond.lotusFish!==darkArt || e.env.state.opacity!==resting)throw Error('night pond restore');
+          }
+          e.setMotif('fish');__tick(1,55000);
+          if(e.env.state.opacity!==.38)throw Error('night pond opacity leaked to fish');
           e.destroy();host.remove();
           if(__gpu()||__raf())throw Error('resources leaked');
           return {backend,fixedTextResets:0,motifOpacityPreserved:true,background,layouts,english,chinese,gpu:__gpu(),raf:__raf()};

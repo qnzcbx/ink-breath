@@ -24,12 +24,16 @@ const palettes = [
     ink: [27, 25, 24],
     wash: [101, 89, 78],
     petal: [251, 248, 240],
+    pink: ['#df708a', '#f4a5b4', '#ffd5d7', '#fff7ee'],
+    rouge: [190, 60, 92],
     gain: 1,
   },
   {
     ink: [225, 224, 205],
     wash: [125, 157, 155],
     petal: [53, 67, 66],
+    pink: ['#ae476a', '#da798f', '#f5abb5', '#ffe3d6'],
+    rouge: [166, 47, 87],
     gain: 0.89,
   },
 ];
@@ -334,20 +338,61 @@ class InkBrush {
     }
   }
 
+  // 与荷花同样逐瓣铺色、勾丝。丝纹沿瓣根向两侧弧线分开，保留一线纸白。
+  pinkPetal(c, f, l, pts) {
+    const rand = randomFor(l.id + '-silk');
+    const [root, body, tip, silk] = this.pal.pink;
+    const base = f.stage ? f.calyx : f.center;
+    const grad = c.createLinearGradient(...base, ...l.tip);
+    grad.addColorStop(0, root);
+    grad.addColorStop(0.26 + rand() * 0.28, body);
+    grad.addColorStop(0.87, f.stage ? body : tip);
+    grad.addColorStop(1, silk);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.fillStyle = grad;
+    c.fill();
+    if (!f.depth) {
+      c.globalAlpha = 0.36;
+      c.fillStyle = silk;
+      c.fill();
+    }
+    c.clip();
+    c.globalAlpha = f.depth ? 0.52 : 0.75;
+    c.lineWidth = f.radius * 0.085;
+    c.strokeStyle = silk;
+    c.stroke();
+    for (let i = 0; i < (f.stage ? 10 : 36); i++) {
+      const p = pts[Math.floor((0.19 + rand() * 0.62) * pts.length)];
+      const start = mix(base, p, rand() * 0.45);
+      const end = mix(base, p, 0.58 + rand() * 0.42);
+      c.globalAlpha = 0.035 + rand() * 0.11;
+      line(c, [start, mix(mix(start, end, 0.5), l.tip, 0.055), end], 0.3 + rand() * 1.2,
+        rand() < 0.72 ? silk : root);
+    }
+    trace(c, pts, true);
+  }
   // 圈瓣分两笔，瓣尖的接笔有干湿差，瓣根用湿墨托出花心。
-  lobe(c, f, l, index) {
+  lobe(c, f, l, index, tint) {
     const r = randomFor(l.id),
       rad = f.radius,
       tip = l.tip;
     const pts = l.path.map((p, i) => add(p, polar(TAU * r(), r() * rad * 0.014)));
     const veil = this.pal.petal.join(',');
     trace(c, pts, true);
-    c.fillStyle = 'rgba(' + veil + ',' + (f.stage && index > 0 ? 0.2 : 0.975) + ')';
-    c.fill();
+    // 远花只淡化笔墨。纸色仍按瓣序盖住后瓣、花托与背枝。
+    c.save();
+    if (tint) this.pinkPetal(c, f, l, pts);
+    else {
+      if (!f.depth && !f.stage) c.globalAlpha = 1;
+      c.fillStyle = 'rgba(' + veil + ',' + (f.stage && index > 0 ? 0.2 : 0.975) + ')';
+      c.fill();
+    }
+    c.restore();
     c.save();
     c.clip();
     const heart = f.stage ? f.calyx : f.center;
-    const z = f.stage ? 0.61 : 0.116;
+    const z = f.stage && !tint ? 0.61 : 0.116;
     this.wash(c, heart, rad * 1.21, rad * 0.96, z + r() * 0.12, 0, 0.74);
     if (f.stage) {
       const shade = add(heart, mul(normal(f.dir), rad * (r() - 0.5)));
@@ -391,28 +436,28 @@ class InkBrush {
     }
     this.dot(c, p, size * 0.77, size * 0.54, 0.92, 0.38, r);
   }
-  bloom(c, f) {
+  bloom(c, f, tint = false) {
     const r = randomFor(f.id + '-heart'),
       rad = f.radius;
     c.save();
-    if (!f.depth) {
-      // 远处花面先薄敷纸色，避免背后枝线穿过花心。
+    if (!tint && !f.depth && f.stage) {
+      // 远处花苞先薄敷纸色，避免背后枝线穿过花心。
       for (const l of f.lobes) {
         trace(c, l.path, true);
         c.fillStyle = 'rgba(' + this.pal.petal.join(',') + ',.65)';
         c.fill();
       }
     }
-    c.globalAlpha *= f.stage ? f.ink : f.depth ? 1 : 0.31;
+    c.globalAlpha *= f.stage ? f.ink : f.depth ? 1 : 0.5;
     this.stroke(c, f.stalk, Math.min(3.9, rad * 0.27), 0.94, r);
     if (!f.stage && f.face !== 'back') this.sepals(c, f, r);
-    f.lobes.forEach((l, i) => this.lobe(c, f, l, i));
+    f.lobes.forEach((l, i) => this.lobe(c, f, l, i, tint));
     if (f.stage || f.face === 'back') this.sepals(c, f, r);
     if (!f.stage && f.face !== 'back') {
       const p = f.center,
         dir = f.dir,
         n = normal(dir);
-      this.wash(c, p, rad * 0.46, rad * 0.43, 0.43);
+      this.wash(c, p, rad * 0.46, rad * 0.43, tint ? 0.24 : 0.43, 0, tint ? 1 : 0.48);
       for (const s of f.stamens) {
         const tilt = deg(f.tilt);
         const x = s.length * Math.cos(s.angle) * Math.cos(tilt) + 0.23 * Math.sin(tilt);
@@ -504,6 +549,41 @@ export const crop = { width: 974, height: 774, top: 88 };
 const density = 1.85;
 let geometry;
 
+// 同主题共享花瓣轮廓和按需生成的色版，不缓存宿主或动画进度。
+function blossom(f, palette) {
+  const [x, y] = f.center;
+  // 半开苞的侧瓣向外卷，取实际瓣线的最大距离，色版和命中共用边界。
+  let extent = 0;
+  const base = f.stage ? f.calyx : f.center;
+  const paths = f.lobes.map(({ path }) => {
+    const shape = new Path2D();
+    for (const [px, py] of path) {
+      extent = Math.max(extent, Math.hypot(px - x, py - y));
+      shape.lineTo(px, py);
+    }
+    shape.closePath();
+    return shape;
+  });
+  const radius = Math.ceil(extent + 2);
+  let wash;
+  return {
+    x, y, radius, paths,
+    origin: [(base[0] - x) / radius, (base[1] - y) / radius],
+    get wash() {
+      if (wash) return wash;
+      const brush = new InkBrush({ ...palette, wash: palette.rouge });
+      wash = brush.tile;
+      wash.width = wash.height = Math.ceil(radius * 2 * density);
+      const k = wash.width / (2 * radius);
+      brush.c.setTransform(k, 0, 0, k, (radius - x) * k, (radius - y) * k);
+      // 仅花瓣铺底，圈线、花蕊与原稿同笔同位，不重复绘制花梗。
+      brush.c.globalCompositeOperation = 'source-atop';
+      brush.bloom(brush.c, f, true);
+      return wash;
+    },
+  };
+}
+
 export async function paintPlum(dark, signal) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(crop.width * density);
@@ -521,5 +601,6 @@ export async function paintPlum(dark, signal) {
     if (signal.aborted) return;
     deadline = performance.now() + 7;
   }
-  return canvas;
+  const flowers = geometry.flowers.map((f) => blossom(f, palettes[+dark]));
+  return { canvas, flowers };
 }

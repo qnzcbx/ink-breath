@@ -321,7 +321,7 @@ export class InkEngine {
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
     if (this.env.state.motifKind === '鱼') return this.drawFish.hit(x, y, this.time * .001, dx, dy);
     return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time)
-      ?? this.horse?.hit(x, y) ?? this.plum?.hit(x, y) ?? this.shrimp?.hit(x, y, this.time) ?? false;
+      ?? this.horse?.hit(x, y) ?? this.plum?.hit(x, y, this.time) ?? this.shrimp?.hit(x, y, this.time) ?? false;
   }
   private eraseGlyph(x: number, y: number, radius: number): void {
     const e = this.env;
@@ -364,7 +364,7 @@ export class InkEngine {
     this.host.addEventListener('pointermove', event => {
       if (blocked(event)) { this.pointer = null; this.drawFish.release(); return; }
       const p = point(event), old = this.pointer;
-      if (!old && this.env.state.motifKind === '鱼') this.hitScenery(p.x, p.y);
+      if (!old && (this.plum || this.env.state.motifKind === '鱼')) this.hitScenery(p.x, p.y);
       if (old) {
         const dx = p.x - old.x, dy = p.y - old.y, dist = Math.hypot(dx, dy);
         const onScenery = dist > 0 && this.hitScenery(p.x, p.y, dx, dy);

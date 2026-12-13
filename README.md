@@ -64,7 +64,7 @@ pnpm dev
 | 属性 | 行为与默认值 |
 | --- | --- |
 | `text` | 要显示的文字，默认空字符串 |
-| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`horse`、`fish`、`shrimp`、`lotus`、`rain`、`lotus-fish`、`lotus-rain`，默认 `auto` |
+| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`horse`、`boat`、`fish`、`shrimp`、`lotus`、`rain`、`lotus-fish`、`lotus-rain`，默认 `auto` |
 | `bamboo` | 可选的竹景参数，见下方 `BambooOptions` |
 | `theme` | `light` 或 `dark`，默认 `light` |
 | `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
@@ -213,3 +213,7 @@ pnpm verify:package  # 打包、安装并构建 Vue 消费端
 ## 许可证
 
 本项目代码采用 [MIT License](./LICENSE)。
+
+### 轻舟入梦
+
+点击「轻舟入梦」，或使用 `ink.setMotif('boat')`、`<InkScene motif="boat" text="一叶扁舟" />`。自动模式优先识别「舟」「船」，如「渔舟唱晚」「轻舟过万重山」，题字保留原文。轻触船身会轻摇，点附近水面只起淡纹。系统减少动态时静止。

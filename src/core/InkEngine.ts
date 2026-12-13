@@ -4,6 +4,7 @@ import { resolveScene } from './SceneResolver';
 import { stacked } from './sceneLayout';
 import { createCalligraphy } from './calligraphy/Calligraphy';
 import { BambooScene } from './motifs/Bamboo';
+import { BoatScene } from './motifs/Boat';
 import { HorseScene } from './motifs/Horse';
 import { PlumScene } from './motifs/Plum';
 import { MountainScene } from './motifs/Mountain';
@@ -61,6 +62,7 @@ export class InkEngine {
   private calligraphy;
   private bamboo?: BambooScene;
   private plum?: PlumScene;
+  private boat?: BoatScene;
   private horse?: HorseScene;
   private mountain?: MountainScene;
   private bambooOptions: BambooOptions;
@@ -151,7 +153,7 @@ export class InkEngine {
     const sceneChanged = this.createMotif();
     this.refreshTextFont();
     this.env.setStatus(s.phrase ? '笔墨正在凝聚' : '墨色正在呼吸');
-    if (s.phrase) { this.renderer.addEventInk(.80, .50); if (sceneChanged && s.motifKind) this.renderer.addEventInk(.25, .73); }
+    if (s.phrase && !this.boat) { this.renderer.addEventInk(.80, .50); if (sceneChanged && s.motifKind) this.renderer.addEventInk(.25, .73); }
   }
   setMotif(motif: Motif): void {
     if (this.disposed) return;
@@ -166,6 +168,7 @@ export class InkEngine {
       this.env.state.dark = theme === 'dark';
       this.bamboo?.configure(this.bambooOptions, this.time);
       this.plum?.configure(this.time);
+      this.boat?.configure(this.time);
       this.horse?.configure(this.time);
       this.shrimp?.draw(this.time);
     }
@@ -221,6 +224,7 @@ export class InkEngine {
     this.drawFish.reset();
     this.bamboo?.destroy(); this.bamboo = undefined;
     this.plum?.destroy(); this.plum = undefined;
+    this.boat?.destroy(); this.boat = undefined;
     this.horse?.destroy(); this.horse = undefined;
     this.mountain?.destroy(); this.mountain = undefined;
     this.shrimp = undefined;
@@ -245,6 +249,7 @@ export class InkEngine {
     const elapsed = Math.max(0, now - this.last); this.last = now; this.time += elapsed;
     this.bamboo?.frame(this.time);
     this.plum?.frame(this.time);
+    this.boat?.frame(this.time);
     this.horse?.frame(this.time);
     this.mountain?.frame(this.time);
     // 独立观竹时背景被纸面遮住，保留流体缓冲，回到首页再继续。
@@ -269,10 +274,12 @@ export class InkEngine {
       this.bamboo = undefined;
       this.plum?.destroy();
       this.plum = undefined;
+      this.boat?.destroy(); this.boat = undefined;
       this.horse?.destroy();
       this.horse = undefined;
     }
     this.scene = text;
+    this.root.dataset.layout = stacked(e.W,e.H) || (text === '舟' && e.W <= 1024) ? 'stacked' : 'wide';
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
     e.pondScene?.setPhrase(text);
     this.root.toggleAttribute('data-lotus-fish', !!e.pondScene?.lotusFish);
@@ -290,6 +297,12 @@ export class InkEngine {
       s.motifKind = '竹';
       this.bamboo ??= new BambooScene(e, this.root);
       this.bamboo.configure(this.bambooOptions, this.time);
+    }
+    else if (text === '舟') {
+      if (!this.boat) this.renderer?.clear();
+      s.motifKind = '舟';
+      this.boat ??= new BoatScene(e, this.root);
+      this.boat.configure(this.time);
     }
     else if (text === '马') {
       s.motifKind = '马';
@@ -346,7 +359,7 @@ export class InkEngine {
       if (blocked(event)) return;
       const p = point(event);
       this.pointer = p;
-      this.down = { ...p, onScenery: this.hitScenery(p.x, p.y) };
+      this.down = { ...p, onScenery: this.boat?.touch(p.x, p.y, this.time) ?? this.hitScenery(p.x, p.y) };
       if (!this.bamboo?.standalone) this.env.pondScene?.hit(p.x, p.y, 8, 9);
     }, { signal });
     this.host.addEventListener('pointerup', event => {

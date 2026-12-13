@@ -94,7 +94,7 @@ class InkFluid{
    this.sw=sw;this.sh=sh;this.dw=dw;this.dh=dh;this.simTex=[1/sw,1/sh];this.dyeTex=[1/dw,1/dh];
    this.velocity=this.makeDouble(sw,sh);this.pressure=this.makeDouble(sw,sh);this.curl=this.makeFBO(sw,sh);this.divergence=this.makeFBO(sw,sh);this.dye=this.makeDouble(dw,dh);
    this.clear();this.upload(this.glyphTex,env.ctxGlyph);this.upload(this.motifTex,env.ctxMotif);env.dirtyGlyph=env.dirtyMotif=false;
-   this.addCloud(.18,.66,1.0);this.addCloud(.80,.29,.80);this.addCloud(.11,.26,.56);this.last=performance.now();
+   if(env.state.motifKind!=='舟'){this.addCloud(.18,.66,1.0);this.addCloud(.80,.29,.80);this.addCloud(.11,.26,.56);}this.last=performance.now();
  }
  clear(){let gl=this.gl;gl.clearColor(0,0,0,0);for(let key of ['velocity','dye','pressure','curl','divergence']){let o=this[key];if(!o)continue;for(let f of o.read?[o.read,o.write]:[o]){gl.bindFramebuffer(gl.FRAMEBUFFER,f.fbo);gl.viewport(0,0,f.w,f.h);gl.clear(gl.COLOR_BUFFER_BIT)}}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
  use(prog: any,target: any,uniforms: Record<string, any>={}){let gl=this.gl;gl.useProgram(prog.p);gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fbo:null);gl.viewport(0,0,target?target.w:env.inkCanvas.width,target?target.h:env.inkCanvas.height);for(let [key,val] of Object.entries(uniforms)){let loc=prog.uniforms[key];if(loc===undefined||loc===null)continue;if(val&&val.tex){gl.activeTexture(gl.TEXTURE0+val.unit);gl.bindTexture(gl.TEXTURE_2D,val.tex);gl.uniform1i(loc,val.unit)}else if(Array.isArray(val)){if(val.length===2)gl.uniform2f(loc,...val);else if(val.length===4)gl.uniform4f(loc,...val)}else gl.uniform1f(loc,val)}gl.bindVertexArray(this.vao);gl.drawArrays(gl.TRIANGLES,0,6);gl.bindVertexArray(null)}
@@ -121,7 +121,7 @@ class InkFluid{
   const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
   const painted = env.state.motifKind === '鱼' || env.state.motifKind === '虾';
   this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uPainted:+painted,uWash:env.state.motifKind === '山' ? (env.state.dark ? .14 : .18) : overlay ? .22 : env.pondScene?.lotusFish ? .25 : painted && !env.pondScene?.hasLotus ? .32 : 1,uMotifOpacity:env.state.motif && !overlay ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
-  if(env.state.auto&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}
+  if(env.state.auto&&env.state.motifKind!=='舟'&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}
  }
  dispose(){let gl=this.gl;if(!gl)return;
  for(const item of this.resources){const [kind,value]=item;gl[kind](value)}

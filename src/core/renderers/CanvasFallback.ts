@@ -50,7 +50,7 @@ class InkFallback{
   if(this.frameNo%15===0)this.particles=this.particles.filter((p: any)=>p.age<p.life&&p.x>-90&&p.y>-90&&p.x<env.W+90&&p.y<env.H+90);
   const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
   c.save();c.fillStyle=env.state.dark?'#171c1d':'#f8f6f0';c.fillRect(0,0,env.W,env.H);c.globalAlpha=(env.state.dark?.75:.92)*(env.pondScene?.lotusFish || env.state.motifKind==='虾' ? .35 : env.state.motifKind === '山' ? .23 : overlay ? .5 : 1);c.filter=env.state.dark?'invert(1) blur(1.2px)':'blur(1.2px)';c.drawImage(this.wash,0,0,env.W,env.H);c.filter='none';c.restore();
-  if(env.state.auto&&now-this.last>4300){this.addCloud(Math.random()>.5?.16+Math.random()*.17:.76+Math.random()*.13,.20+Math.random()*.56,.63);this.last=now}
+  if(env.state.auto&&env.state.motifKind!=='舟'&&now-this.last>4300){this.addCloud(Math.random()>.5?.16+Math.random()*.17:.76+Math.random()*.13,.20+Math.random()*.56,.63);this.last=now}
   if(env.state.phrase||env.explicitMotif){let d=(now-env.state.createTime)/1000;env.state.progress=smooth(clamp(d/3.2,0,1));env.state.opacity=glyphOpacity(d, env.state.dark && !!env.pondScene?.lotusFish);if(d>2.8)env.setStatus('字在水中，墨在风里');
    if (!overlay) {
      c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*.90;c.filter=env.state.dark && env.state.motifKind!=='鱼' && env.state.motifKind!=='虾'?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();

@@ -747,17 +747,17 @@ body[data-theme="dark"] .submit {
   }
 }
 
-/* 窄栏只排八个题句，避免单个按钮挤到第三行。 */
+/* 窄栏九个题句分三行。 */
 @container (max-width: 690px) {
   .examples {
     display: grid;
-    grid-template-columns: repeat(4, auto);
+    grid-template-columns: repeat(3, auto);
     gap: 6px 10px;
   }
   .examples-label {
     display: none;
   }
-  .example:nth-child(6)::before {
+  .example:nth-child(3n + 2)::before {
     content: none;
   }
 }
@@ -806,8 +806,7 @@ body[data-theme="dark"] .submit {
   max-width: 58%;
 }
 #stage:has([data-layout="wide"] .ink-horse) .hero {
-  left: 56.5%;
-  top: 45%;
+  top: 38%;
   width: min(710px, 39%);
   row-gap: 10px;
 }
@@ -892,4 +891,14 @@ body[data-theme="dark"] .submit {
 #stage:has(.ink-bamboo:not([data-view="home"])) .hero {
   visibility: hidden;
   pointer-events: none;
+}
+
+/* 九句在宽屏收紧分隔点，短屏给江岸留出空间。 */
+@container (min-width: 691px) {
+  .hero .examples { column-gap: 7px; row-gap: 3px; }
+  .hero .example + .example::before { margin-right: 6px; }
+}
+@container compact-stage (max-height: 620px) {
+  #stage:has(.ink-boat) .examples { row-gap: 0; margin-top: 4px; }
+  #stage:has(.ink-boat) .hero { top: 39%; }
 }

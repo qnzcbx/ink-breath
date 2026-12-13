@@ -3,7 +3,7 @@ import type { InkRuntime } from "../types";
 import { clamp, lerp, smooth } from "../math";
 import { pondLayout, type LotusFishArt } from "./PondComposition";
 import { rippleInk } from "./waterInk";
-import { lotusFishArt } from "./lotusFishArt.js";
+import { leafPivot, lotusFishArt } from "./lotusFishArt.js";
 import { LotusRainScene } from "./LotusRain";
 
 
@@ -281,9 +281,10 @@ class InkPond {
     c.scale(scale,scale);
     paint(art.back);
     c.save();
-    c.translate(1244,793);
+    c.translate(...leafPivot);
     c.rotate(this.leaves[0].kick*.29);
-    c.translate(-1244,-793);
+    c.translate(-leafPivot[0],-leafPivot[1]);
+    if(scale < .7) c.imageSmoothingQuality = 'high';
     paint(art.leaf);
     c.restore();
     paint(art.front);

@@ -16,26 +16,31 @@ export class MountainScene {
   private readonly art = master ??= mountainArt();
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly mist: Mist[] = [];
-  private readonly scale: number;
-  private readonly x: number;
+  private readonly scaleX: number;
+  private readonly scaleY: number;
   private readonly y: number;
 
   constructor(private env: InkRuntime, private root: HTMLElement) {
     const { W, H } = env;
     const { image } = this.art;
-    const scale = this.scale = stacked(W,H)
-      ? Math.min(W / 1040, H * .44 / image.height)
-      : Math.min(W / 1560, H / 1040) * .96;
-    this.x = -35 * scale;
-    this.y = H - (image.height - 32) * scale;
-    env.motifCtx.drawImage(image, this.x, this.y, image.width * scale, image.height * scale);
-    const top = Math.max(0, this.y);
-    env.motifRect = { x: 0, y: top, w: Math.min(W, this.x + image.width * .84 * scale), h: H - top };
+    // 画稿左下锚定。小屏把山头沉到试写入口下方，横屏适度舒展山脊。
+    const compact = stacked(W, H);
+    this.scaleY = compact
+      ? Math.min(H * .46 / image.height, W / 800)
+      : Math.min(H / image.height, W / 1170);
+    this.scaleX = compact
+      ? Math.min(W / 705, this.scaleY * 1.85)
+      : Math.min(W / 1672, this.scaleY * 1.23);
+    const width = image.width * this.scaleX, height = image.height * this.scaleY;
+    this.y = H - height;
+    env.motifCtx.drawImage(image, 0, this.y, width, height);
+    const top = this.y + 155 * this.scaleY;
+    env.motifRect = { x: 0, y: top, w: Math.min(W, width), h: H - top };
   }
 
   hit(x: number, y: number, dx: number, now: number) {
-    const s = this.scale;
-    if (!this.art.hit((x - this.x) / s, (y - this.y) / s, 10 / s)) return false;
+    const s = Math.min(this.scaleX, this.scaleY);
+    if (!this.art.hit(x / this.scaleX, (y - this.y) / this.scaleY, 10 / s)) return false;
     const radius = clamp(150 * s, 62, 148);
     const last = this.mist.at(-1);
     if (last && now - last.born < 120) return true;

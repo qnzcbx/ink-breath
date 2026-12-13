@@ -66,19 +66,20 @@ function createGlyph(phrase: string){
   const isVertical=env.state.vertical&&env.W>850&&!compact&&!hasLatin;env.glyphDirection=isVertical?1:0;
   const pond = !!(env.pondScene?.lotusRain || env.pondScene?.lotusFish);
   const horse = env.state.motifKind === '马';
-  const top = env.state.textLayout === 'top' || compact || ((pond || horse) && !isVertical);
+  const mountain = env.state.motifKind === '山';
+  const top = env.state.textLayout === 'top' || compact || ((pond || horse || mountain) && !isVertical);
   c.textBaseline='middle';c.textAlign='center';c.fillStyle='white';
   if(isVertical){
     const maxRows=env.H<720?5:7;
     const groups=[];for(let i=0;i<Math.min(24,content.length);i+=maxRows)groups.push(content.slice(i,i+maxRows));
-    const fs=pond || horse
+    const fs=pond || horse || mountain
       ? Math.min(top?74:96, env.W*.055/(1+(groups.length-1)*1.4), env.H*(top?.34:.45)/(Math.min(maxRows,content.length)*1.2))
       : top
       ? Math.min(74, env.H * .34 / (Math.min(maxRows,content.length) * 1.2))
       : clamp(Math.min(98,env.H/(Math.min(maxRows,content.length)+2.0)*.95),48,98);
     const step=fs*1.20;
-    const centerY = top ? env.H * .22 : horse ? env.H*.45 : pond ? env.H*.3 : env.H*(/[荷莲池塘雨]/.test(phrase)?.42:.58);
-    const firstX= horse ? env.W*.834 : pond || env.W>1370 ? env.W*.79:env.W*.855,cols=groups.length;
+    const centerY = top ? env.H * .22 : mountain ? env.H*.52 : horse ? env.H*.45 : pond ? env.H*.3 : env.H*(/[荷莲池塘雨]/.test(phrase)?.42:.58);
+    const firstX= mountain ? env.W*.84 : horse ? env.W*.834 : pond || env.W>1370 ? env.W*.79:env.W*.855,cols=groups.length;
     const left=firstX-(cols-1)*step*1.17;
     groups.forEach((group: string[],k: number)=>{let x=firstX-k*step*1.17;let height=group.length*step;let start=centerY-height*.5;
       group.forEach((ch: string,i: number)=>{

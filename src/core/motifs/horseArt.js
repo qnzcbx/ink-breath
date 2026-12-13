@@ -18,20 +18,20 @@ export const crop = { left: 191, top: 14, width: 900, height: 800 };
 const palettes = [
   {
     paper: '#fbf5ec',
-    hide: '#f8eee1',
+    hide: '#f9f6ee',
     white: '#fffdf5',
-    mist: '#d4c1ad',
+    mist: '#c9bfb1',
     warm: '#a28e7b',
-    middle: '#686059',
-    deep: '#3d3733',
-    ink: '#171817',
+    middle: '#625b55',
+    deep: '#373330',
+    ink: '#141516',
     pupil: '#0d0c0b',
     iris: '#79563c',
     sky: '#827364',
   },
   {
     paper: '#182120',
-    hide: '#b7b9a9',
+    hide: '#b1b9ac',
     white: '#efe3c9',
     mist: '#7b918b',
     warm: '#968679',
@@ -101,197 +101,233 @@ function brushes(c, dark, grasses) {
       this.rails = this.axis.map((_, i) => frame(this.axis, i));
       this.seed = rand() * 2209;
     }
-    point(i, v, rough = 0, k = 0) {
-      const q = this.axis[i],
-        w = q[2];
-      const grain =
-        (noise(i * 0.19, k, this.seed | 0) - 0.5) * 0.98 +
-        (noise(i * 0.73, 3 + k, this.seed | 0) - 0.5) * 0.46;
-      return add(q, mul(this.rails[i], w * (v + rough * grain)));
+
+    // 同一笔内，边缘沿笔路起伏。副锋在局部离开纸面，再合拢到笔腹。
+    band(left, right, rough, from = 0, to = 1, lift = 0) {
+      const pts = [],
+        back = [],
+        n = this.axis.length - 1;
+      const a = Math.floor(from * n),
+        b = Math.ceil(to * n);
+      for (let i = a; i <= b; i++) {
+        const q = this.axis[i],
+          u = (i - a) / (b - a);
+        const grain = (k) => noise(i * 0.16, k, (this.seed + left * 70) | 0) - 0.5;
+        const center = (left + right) * 0.5 + rough * grain(1) * 0.13;
+        const radius = (right - left) * 0.5 * (1 - lift + lift * Math.sin(PI * u) ** 0.6);
+        const edge = (k) => rough * (grain(k) + 0.37 * (noise(i * 0.65, k, this.seed | 0) - 0.5));
+        const w = Math.max(0, q[2]);
+        pts.push(add(q, mul(this.rails[i], w * (center - radius * (1 + edge(3))))));
+        back.push(add(q, mul(this.rails[i], w * (center + radius * (1 + edge(7))))));
+      }
+      return polygon(pts.concat(back.reverse()));
     }
-    ribbon(left, right, rough, from = 0, to = this.axis.length - 1) {
-      const pts = [];
-      for (let j = from; j <= to; j++) pts.push(this.point(j, left, rough, 1 + left * 11));
-      for (let j = to; j >= from; j--) pts.push(this.point(j, right, rough, 2 + right * 7));
-      return polygon(pts);
+
+    // 饱水笔腹沿中轴留下一簇相吃的墨团，轮廓随含水量散开。
+    pool(color, alpha) {
+      for (let j = 0; j < this.axis.length; j += 2) {
+        const [x, y, w] = this.axis[j];
+        if (w < 4) continue;
+        const r = w * range(0.32, 0.66);
+        const v = mul(this.rails[j], range(-0.36, 0.36) * w);
+        blot(x + v[0], y + v[1], r, color, alpha * range(0.06, 0.21));
+        if (j % 4 === 0) haze(x + v[0], y + v[1], r * 1.65, r * 1.5, 0, color, alpha * 0.29);
+      }
     }
-    draw(color, alpha, dry) {
-      const n = this.axis.length;
+    draw(color, alpha, dry = 0) {
       if (!dry) {
-        fill(this.ribbon(-0.5, 0.5, 0.075), color, alpha);
+        fill(this.band(-0.5, 0.5, 0.15), color, alpha);
         return;
       }
-      // 湿边叠染，墨骨偏在一侧。中间露纸、两端分毫。
-      for (let k = 0; k < 4; k++) {
-        const half = [0.93, 0.64, 0.46, 0.32][k],
-          bias = (k - 1) * 0.05;
+      // 湿笔一侧积墨，另一侧洇开。侧锋只在部分行程接触纸面。
+      const side = rand() < 0.5 ? -1 : 1;
+      this.pool(color, alpha);
+      fill(this.band(-0.49, 0.49, 0.63 * dry), color, alpha * 0.49);
+      const bias = 0.3 * side;
+      fill(this.band(bias - 0.24, bias + 0.24, 0.82, 0.08, range(0.57, 0.94), 1), color, alpha * 0.47);
+      if (dry > 0.65 && this.axis.length > 12) this.split(color, alpha * 0.69, side);
+    }
+    split(color, alpha, side) {
+      for (let i = 0; i < 4; i++) {
+        const offset = side * range(0.43, 0.74),
+          width = range(0.011, 0.072);
+        const start = range(0.15, 0.7);
         fill(
-          this.ribbon(-half + bias, half + bias, 0.24 + 0.19 * dry),
+          this.band(
+            offset - width,
+            offset + width,
+            1.32,
+            start,
+            Math.min(1, start + range(0.14, 0.58)),
+            1,
+          ),
           color,
-          alpha * [0.094, 0.22, 0.32, 0.28][k],
+          alpha * range(0.36, 1),
         );
       }
-      const count = Math.min(38, Math.ceil(7 + dry * 12 + n * 0.12));
-      for (let k = 0; k < count; k++) {
-        const u = range(-0.66, 0.66),
-          start = Math.floor(rand() * n * 0.69);
-        const end = Math.min(n - 1, start + Math.ceil(n * range(0.08, 0.68)));
-        const pts = [];
-        for (let i = start; i <= end; i++) pts.push(this.point(i, u, 0.044, k));
-        line(pts, range(0.27, 1.38), k % 6 === 1 ? p.white : color, alpha * range(0.09, 0.47) * dry);
-        if (k % 3 === 0) {
-          const q = pts[0];
-          blot(...q, range(0.38, 1.85), color, alpha * range(0.2, 0.74));
+    }
+    // 鬃尾两组笔毫分开落墨，随提锋提前收束，空隙露出下层墨或纸。
+    // 散锋从笔道中段挑出，浅色间隙与深色散毫都服从行笔方向。
+    rake(color, alpha, main) {
+      const n = this.axis.length;
+      for (let j = 0; j < (main ? 21 : 11); j++) {
+        const gap = j % 3 === 0;
+        const offset = range(-0.64, 0.64),
+          drift = range(-1, 1);
+        const start = range(0.12, 0.83),
+          end = Math.min(1, start + range(0.07, 0.42));
+        const thickness = range(0.43, gap ? 2.35 : 1.8);
+        const left = [],
+          right = [];
+        for (let i = Math.floor(n * start); i < n * end; i++) {
+          const v = clamp((i / n - start) / (end - start));
+          const q = this.axis[i],
+            rail = this.rails[i];
+          const distance = offset * q[2] + drift * (v * v * 11 + 3 * Math.sin(i * 0.13));
+          const nib = thickness * Math.sin(PI * v) ** 0.6 * range(0.31, 1.5);
+          left.push(add(q, mul(rail, distance + nib)));
+          right.push(add(q, mul(rail, distance - nib)));
+          if (rand() < 0.18)
+            blot(
+              ...add(q, mul(rail, distance + range(-5, 5))),
+              range(0.4, 2.2),
+              gap ? p.paper : color,
+              alpha * 0.7,
+            );
         }
+        if (left.length > 1)
+          fill(polygon(left.concat(right.reverse())), gap ? p.paper : color, alpha * range(0.38, 0.93));
       }
     }
+    sweep(color, alpha, main) {
+      const end = main ? range(0.7, 0.9) : range(0.59, 0.86);
+      this.pool(color, alpha * 0.42);
+      const gap = range(-0.25, 0.25);
+      fill(this.band(-0.51, gap - 0.09, 0.76, 0, end, 0.22), color, alpha * 0.83);
+      fill(this.band(gap + 0.08, 0.53, 0.88, 0.025, Math.min(1, end + 0.07), 0.58), color, alpha * 0.77);
+      fill(this.band(-0.35, 0.43, 0.45, 0, range(0.35, 0.63), 0.55), color, alpha * 0.8);
+      for (const side of [-1, 1]) this.split(color, alpha, side);
+      for (let j = 0; j < (main ? 7 : 3); j++) {
+        const from = range(0.45, 0.78),
+          at = range(-0.48, 0.48);
+        const width = range(0.014, 0.085);
+        fill(this.band(at - width, at + width, 1.28, from, range(0.83, 1), 1), color, alpha * 0.78);
+      }
+      this.rake(color, alpha, main);
+    }
   }
-
-  function mark(m) {
-    if (m.path) fill(m.path, p[m.color], m.alpha);
-    else new InkBrush(m.nodes).draw(p[m.color], m.alpha, m.dry);
+  // 每个数组按模型的肌肉笔路顺序给出用墨量。零值只留底色，几何和绑定不变。
+  const washes = {
+    barrel: [0.46, 0.15, 0, 0.35, 0, 0.94, 1, 0, 0, 0.44, 0.85, 1], // 肋腹留白，墨压下缘
+    neck: [0.44, 0.92, 0, 0.16, 0, 0, 0.71, 0.23, 0, 1, 0.16, 0.57, 0, 0.8], // 颈脊、喉下
+    pectoral: [0, 0.27, 0, 0.22, 0, 0, 0.52, 1, 0.36, 0, 0, 0, 0.67, 0.34, 0, 1, 0.7],
+    hind: [0.76, 0.41, 0, 0.26, 0.58, 1, 0, 0, 0.51, 0.84],
+    fore: [0.46, 0, 0.28, 0, 0.86, 0.81, 0, 0.43, 0, 1, 0.27, 0.7, 0],
+    head: [
+      0.89, 0.49, 0, 0, 0.25, 0.37, 1, 0.36, 0.94, 0, 0.45, 0, 0.69, 0, 0, 0, 0.43, 0.93, 0.36, 1, 0.66,
+      0.47, 0.83,
+    ],
+    tendon: [0.58, 0.19, 0.85, 0, 1],
+  };
+  function mark(m, strength = 1, spread = 1) {
+    if (!strength) return;
+    if (m.path) fill(m.path, p[m.color], m.alpha * strength);
+    else {
+      const nodes = spread === 1 ? m.nodes : m.nodes.map(([x, y, w]) => [x, y, w * spread]);
+      new InkBrush(nodes).draw(p[m.color], m.alpha * strength, m.dry);
+    }
   }
   function surface(item) {
     rand = randomFor('surface' + item.id);
-    fill(item.path, p[item.base], item.base === 'hide' ? 0.95 : 1);
+    const tendon = item.id.endsWith('Tendon');
+    const weights = tendon ? washes.tendon : washes[item.id];
+    const face = item.part === 'head';
+    const base = item.base === 'hide';
+    fill(item.path, p[item.base], base ? (dark ? 0.94 : 0.98) : 1);
     c.save();
     c.clip(item.path);
-    for (const m of item.muscles) mark(m);
-    const main = item.rim.length > 170;
-    const xy = item.rim.map((q) => q[0]),
-      yy = item.rim.map((q) => q[1]),
-      l = Math.min(...xy),
-      r = Math.max(...xy),
-      t = Math.min(...yy),
-      b = Math.max(...yy);
-    for (let i = 0; i < (main ? 458 : 85); i++) {
-      const x = range(l, r),
-        y = range(t, b);
-      const tone = i % 3 ? p.deep : p.white,
-        angle = range(-1.6, 1.6);
-      if (i % 3 === 0) haze(x, y, range(8, 34), range(3, 21), angle, tone, range(0.019, 0.092));
-      else dot(x, y, range(0.8, 7), range(0.6, 3), tone, range(0.01, 0.079), angle);
-      for (let j = 0; j < 5; j++)
-        blot(x + range(-6, 6), y + range(-6, 6), 0.18 + rand() ** 3 * 1.34, tone, range(0.021, 0.22));
+    for (const [i, m] of item.muscles.entries()) {
+      const amount = weights?.[i] ?? 1;
+      mark(m, amount, weights && !face && amount ? (tendon ? 1.1 : 1.35) : 1);
     }
-    // 笔触沿边缘断开，肩背受光处不勾黑线。
-    for (let i = 0; i < item.rim.length - 4; ) {
-      const l = 5 + Math.floor(19 * rand()),
-        v = frame(item.rim, i);
-      const shade = clamp(0.37 + 0.36 * (v[0] + v[1]));
-      line(item.rim.slice(i, i + l), range(0.42, 2.9), p.ink, range(0.11, 0.5) * shade);
-      i += l + Math.floor(7 * rand());
+    // 破墨只落在已有墨面的边缘，肩背、腹部留出整块纸白。
+    if (weights && !face) {
+      const heavy = item.muscles.filter((m, i) => weights[i] > 0.7);
+      for (const m of heavy) {
+        const q = m.nodes[Math.floor(m.nodes.length * 0.5)];
+        for (let i = 0; i < 8; i++) {
+          const r = Math.min(24, q[2] * 0.62);
+          blot(
+            q[0] + range(-1, 1) * r,
+            q[1] + range(-1, 1) * r,
+            r * range(0.26, 0.9),
+            i % 4 ? p.ink : p.mist,
+            range(0.065, 0.29),
+          );
+        }
+      }
     }
     c.restore();
+    // 顺着原轮廓在背光处落短笔，肩颈亮边直接与纸面相接。
+    for (let i = 0; i < item.rim.length - 5; ) {
+      const v = frame(item.rim, i);
+      const n = Math.min(item.rim.length - 1 - i, Math.floor(range(7, face ? 18 : 38)));
+      const strength = clamp(0.32 + 0.56 * (v[0] + v[1]));
+      if (strength > 0.22) {
+        const arc = item.rim.slice(i, i + n + 1).filter((_, j) => j % 3 === 0);
+        const pen = range(1.4, face ? 3.6 : 6.5);
+        new InkBrush(arc.map(([x, y], j) => [x, y, pen * Math.sin((PI * j) / (arc.length - 1))])).draw(
+          p.ink,
+          strength * range(0.47, 0.92),
+          0.45,
+        );
+      }
+      i += n + Math.floor(range(4, 22));
+    }
     if (item.rimLight && dark) {
       fill(item.path, p.mist, item.rimLight);
       line(item.rim.slice(0, Math.floor(item.rim.length * 0.61)), 1.7, p.white, 0.68);
     }
-    for (const m of item.details) mark(m);
+    for (const [i, m] of item.details.entries()) {
+      if (tendon && i > 0 && i % 7 !== 0) continue;
+      if (item.id === 'head' && [1, 10, 13, 18, 24].includes(i)) continue;
+      mark(m, face || !weights ? 1 : 0.7);
+    }
   }
   function hair(item, locks) {
-    const night = dark;
     for (const [index, { nodes, opacity }] of item.locks.entries()) {
       // 将少量飘在轮廓外的细束留给风层，避免底稿重影。
       if (
         (item.part === 'neck' && [4, 13, 15, 16, 17].includes(index)) ||
         (item.part === 'back' && [5, 6].includes(index))
       ) {
-        const points = curve(nodes, false, 5);
-        const rails = points.map((_, i) => frame(points, i));
+        const points = curve(nodes, false, 1.9);
         locks.push({
-          points: points.map((q, i) => [...q, ...rails[i]]),
+          // 干湿与散锋固定在毛束坐标上，风动时不逐帧重采样。
+          points: points.map((q, i) => [
+            ...q,
+            ...frame(points, i),
+            noise(i * 0.17, index, 17),
+            noise(i * 0.24, index, 43),
+          ]),
           opacity,
           tail: item.part === 'back',
         });
         continue;
       }
       rand = randomFor(item.part + 'hair' + index);
-      const brush = new InkBrush(nodes),
-        pts = brush.axis,
-        n = pts.length;
 
-      const ink = night ? (index % 3 ? p.white : p.mist) : index % 4 ? p.ink : p.deep;
-      const wash = c.createLinearGradient(...pts[0].slice(0, 2), ...pts[n - 1].slice(0, 2));
-      wash.addColorStop(0, ink);
-      wash.addColorStop(0.52, ink + 'ec');
-      wash.addColorStop(0.84, ink + '7a');
-      wash.addColorStop(1, ink + '00');
-      brush.draw(wash, opacity * (night ? 0.71 : 1), 1.22);
-      for (let h = 0; h < 57; h++) {
-        const side = range(-0.61, 0.61),
-          bias = range(-0.19, 0.19),
-          gap = h % 6 === 0;
-        const k = h % 5 === 0 ? 0 : Math.floor(n * rand() * 0.84);
-        const end = Math.min(n - 1, k + Math.ceil(n * range(0.08, 0.57)));
-        const w = range(0.24, 2.25),
-          off = range(0, PI * 2);
-        const left = [],
-          right = [];
-        for (let i = k; i <= end; i++) {
-          const u = (i - k) / (end - k),
-            t = i / n;
-          const jitter = (noise(i * 0.18, h, index) - 0.5) * 1.7;
-          const b = add(
-            brush.point(i, side + bias * Math.sin(6 * t + off), 0.03, h),
-            mul(brush.rails[i], jitter + Math.sin(14 * t + off) * 4 + side * t * t * 19),
-          );
-          const nib = w * (1 - t * t) * Math.sin(PI * u) ** 0.65 * (0.5 + noise(i * 0.33, h, index));
-          left.push(add(b, mul(brush.rails[i], nib)));
-          right.push(add(b, mul(brush.rails[i], -nib * 0.53)));
-        }
-        fill(
-          polygon(left.concat(right.reverse())),
-          gap ? p.paper : ink,
-          opacity * range(0.12, gap ? 0.58 : 0.83),
-        );
-      }
-      // 断笔随切线挑出，不在一个点汇拢。
-      for (let i = 0; i < 24; i++) {
-        const v = range(-0.63, 0.63),
-          start = Math.floor(range(0.35, 0.92) * n);
-        const len = Math.min(n - start, Math.ceil(range(0.07, 0.27) * n));
-        const q = [];
-        for (let j = start; j < start + len; j++) {
-          const a = add(brush.point(j, v, 0.09, i), mul(brush.rails[j], Math.sin(0.064 * j + i) * 5));
-          q.push(a);
-        }
-        c.setLineDash([range(2, 12), range(1, 9), range(2, 5), range(1, 6)]);
-        line(q, range(0.39, 2.45), i % 3 === 1 ? p.paper : ink, range(0.28, 0.94) * opacity);
-        c.setLineDash([]);
-      }
-      if (n > 53)
-        for (let j = 0; j < 37; j++) {
-          const side = range(-0.68, 0.68),
-            a = Math.floor(range(0.14, 0.97) * n),
-            len = range(1.2, 16);
-          const [x, y] = brush.point(a, side, 0.24, j % 3),
-            normal = brush.rails[a];
-          const angle = Math.atan2(-normal[0], normal[1]) + 0.12;
-          dot(x, y, len, range(0.26, 2.1), j % 4 === 2 ? ink : p.paper, range(0.22, 0.93), angle);
-        }
-      // 挑锋后稀疏的失墨和散点
-      for (let i = 0; i < Math.ceil(n * 0.72); i++) {
-        const j = Math.floor(range(0, n - 1)),
-          side = range(-0.86, 0.86);
-        const [x, y] = brush.point(j, side, 0.6, 7);
-        const [dx, dy] = brush.rails[j];
-        dot(
-          x,
-          y,
-          range(0.38, 3.1),
-          range(0.16, 1),
-          i % 3 ? ink : p.paper,
-          opacity * range(0.16, 0.82),
-          Math.atan2(-dx, dy),
-        );
-      }
+      const forelock = item.part === 'head';
+      const main = forelock || (item.part === 'neck' ? [0, 2, 6, 7, 9, 10] : [1, 2, 3]).includes(index);
+      const ink = dark ? (main ? p.white : p.mist) : main ? p.ink : p.middle;
+      const brush = new InkBrush(nodes);
+      if (forelock) brush.draw(ink, opacity, 0.75);
+      else brush.sweep(ink, opacity * (main ? 1 : 0.76) * (dark ? 0.74 : 1), main);
     }
   }
-
   function touches() {
     rand = randomFor('horse.whiskers');
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 5; i++) {
       const x = range(595, 630),
         y = 189 - Math.max(0, 605 - x) * 0.5;
       line(
@@ -316,11 +352,11 @@ function brushes(c, dark, grasses) {
       [429, 580, 14, 14],
       [578, 165, 13, 7],
     ]) {
-      for (let j = 0; j < 55; j++)
+      for (let j = 0; j < 18; j++)
         blot(
           x + range(-w, w),
           y + range(-h, h),
-          0.2 + rand() ** 4 * 2,
+          0.2 + rand() ** 4 * 3.1,
           j % 4 ? p.deep : p.white,
           range(0.09, 0.66),
         );
@@ -330,7 +366,7 @@ function brushes(c, dark, grasses) {
   // 低地沿横向断开，给蹄下扬起的尘留出大片纸色。
   function plain(w, h, stack, x, y, s) {
     rand = randomFor('steppe');
-    const night = dark;
+
     const base = stack ? h * 0.878 : Math.min(h * 0.84, y + s * 759);
     const horizon = stack ? w * 0.56 : w * 0.46;
     const size = stack ? Math.min(w / 705, h / 950) : Math.min(w / 1659, h / 900);
@@ -338,7 +374,7 @@ function brushes(c, dark, grasses) {
     c.translate(0, base);
     c.scale(size, size);
     const span = w / size;
-    for (let ridge = 0; ridge < 3; ridge++) {
+    for (let ridge = 0; ridge < 2; ridge++) {
       const pts = [],
         off = ridge * 23;
       for (let u = horizon / size; u <= span + 15; u += 2) {
@@ -365,8 +401,8 @@ function brushes(c, dark, grasses) {
       g.addColorStop(0, p.sky);
       g.addColorStop(0.78, p.sky + '3d');
       g.addColorStop(1, p.sky + '00');
-      fill(path, g, 0.235 - ridge * 0.041);
-      for (let j = 0; j < 234; j++) {
+      fill(path, g, (dark ? 0.13 : 0.18) - ridge * 0.04);
+      for (let j = 0; j < 64; j++) {
         const [a, b] = pts[Math.floor(rand() * pts.length)];
         dot(
           a,
@@ -379,135 +415,100 @@ function brushes(c, dark, grasses) {
         );
       }
       c.restore();
-      line(pts, 0.86, p.sky, 0.19);
-      for (let j = 0; j < 230; j++) {
-        const a = range(horizon / size, span + 40);
-        dot(a, off + range(-19, 8), range(5, 97), range(0.2, 2), p.sky, range(0.01, 0.081));
-      }
     }
-    for (let j = 0; j < 670; j++) {
-      const a = range(0, span),
-        b = range(0, 138);
-      dot(
-        a,
-        b,
-        range(1, 100),
-        range(0.27, 2.7),
-        j % 3 ? p.sky : p.warm,
-        range(0.009, 0.083),
-        range(-0.05, 0.08),
-      );
-    }
-    for (let i = 0; i < 22; i++) {
-      const a = range(0, span),
-        b = range(22, 145);
-      haze(a, b, range(45, 236), range(3, 18), 0.025, p.sky, 0.13);
-      for (let j = 0; j < 21; j++) {
-        dot(
-          a + range(-156, 156),
-          b + range(-8, 8),
-          range(2, 45),
-          range(0.3, 3),
-          p.sky,
-          range(0.02, 0.15),
-          range(-0.06, 0.12),
-        );
+    // 平沙以断续的几组淡擦相接，远岸到近滩之间留出整段纸色。
+    for (const [u, y0, reach, n] of [
+      [0.13, 54, 260, 11],
+      [0.46, 36, 195, 7],
+      [0.64, 90, 155, 8],
+      [0.87, 15, 330, 13],
+      [0.99, 120, 190, 5],
+    ]) {
+      for (let j = 0; j < n; j++) {
+        const x = u * span + range(-reach, reach),
+          y = y0 + range(-16, 16);
+        const len = range(35, reach),
+          thick = j % 4 ? range(0.6, 4) : range(5, 18);
+        new InkBrush([
+          [x - len * 0.64, y, 0],
+          [x, y + range(-3, 3), thick],
+          [x + len * 0.63, y + 4, 0],
+        ]).draw(p.sky, range(0.09, 0.32) * (dark ? 0.7 : 1), 1.2);
       }
     }
     c.restore();
   }
   function dust() {
     rand = randomFor('hooves');
-    const night = dark;
-    for (const [x, y, width, height] of [
-      [-6, 729, 120, 69],
-      [145, 701, 103, 50],
-      [218, 712, 125, 43],
-      [311, 738, 203, 49],
-      [438, 769, 99, 43],
-      [41, 666, 128, 25],
+    for (const [x, y, len, rise, w] of [
+      [-40, 760, 190, 135, 77],
+      [34, 736, 196, 142, 53],
+      [85, 774, 207, 103, 79],
+      [139, 789, 175, 131, 48],
+      [227, 778, 239, 99, 62],
+      [329, 792, 130, 66, 34],
     ]) {
-      // 尘雾让远蹄退后，轮廓和骨架模式移去全部烟尘。
-
-      haze(x, y, width * 1.2, height * 1.6, -0.54, p.paper, 0.72);
-      for (let j = 0; j < 15; j++) {
-        const X = x + range(-width, width) * 0.79,
-          Y = y + range(-height, height) * 0.78;
-        haze(
-          X,
-          Y,
-          range(16, 93),
-          range(4, 27),
-          range(-0.91, -0.32),
-          j % 4 ? p.sky : p.paper,
-          range(0.033, 0.19),
-        );
-        for (let k = 0; k < 23; k++) {
-          const u = range(-46, 46);
-          dot(
-            X + u,
-            Y - 0.59 * u + range(-18, 18),
-            range(1, 22),
-            range(0.5, 4.4),
-            k % 4 ? p.sky : p.paper,
-            range(0.028, 0.163),
-            range(-0.98, -0.47),
-          );
-        }
-        for (let k = 0; k < 17; k++) {
-          const u = range(-59, 53);
-          blot(X + u, Y - u * 0.64 + range(-13, 14), 0.23 + rand() ** 4 * 4.1, p.sky, range(0.05, 0.43));
-        }
+      haze(x, y, len, w * 1.5, -0.56, p.paper, 0.65);
+      const brush = new InkBrush([
+        [x - len * 0.41, y + 20, 0],
+        [x, y, w],
+        [x + len * 0.57, y - rise * 0.62, w * 0.7],
+        [x + len, y - rise, 0],
+      ]);
+      brush.pool(p.sky, dark ? 0.16 : 0.28);
+      brush.rake(p.sky, 0.26, true);
+      for (let j = 0; j < 27; j++) {
+        const u = range(0, 1);
+        const X = x + u * len,
+          Y = y - u * rise + range(-w * 0.42, w * 0.44);
+        blot(X, Y, range(2, 14), j % 4 ? p.sky : p.paper, range(0.05, 0.16));
+        haze(X, Y, range(14, 52), range(6, 17), -0.57, p.sky, 0.11);
       }
-    }
-    for (const [x, y] of [
-      [280, 642],
-      [470, 706],
-      [24, 557],
-      [167, 771],
-      [354, 679],
-      [505, 675],
-    ]) {
-      for (let i = 0; i < 34; i++) {
-        const t = range(-1, 1);
+      for (let i = 0; i < 18; i++) {
+        const t = range(0.15, 1.12);
         blot(
-          x + 72 * t,
-          y - t * 48 + range(-16, 15),
-          range(0.38, 1.25) + rand() ** 6 * (x < 300 ? 4 : 2),
-          night ? p.white : p.deep,
-          range(0.14, 0.85),
+          x + len * t,
+          y - rise * t + range(-42, 24),
+          0.5 + rand() ** 4 * 4.7,
+          dark ? p.mist : p.deep,
+          range(0.15, 0.62),
         );
       }
     }
   }
   function grass(x, y, s, a, tall) {
+    const fieldRand = rand;
+    rand = randomFor('grass' + s);
     c.save();
     c.translate(x, y);
     c.scale(s, s);
     const ink = dark ? p.white : p.deep,
       gray = dark ? p.mist : p.middle;
-    haze(35, 0, 190, 22, 0.053, gray, 0.49 * a);
-    for (let k = 0; k < 67; k++) {
+    haze(35, 0, 190, 22, 0.053, gray, 0.24 * a);
+    for (let k = 0; k < (s > 0.5 ? 34 : 15); k++) {
       const x = range(-81, 119),
         y = range(-9, 11);
-      dot(x, y, range(3, 33), range(0.6, 3.3), gray, range(0.08, 0.31) * a, range(-0.3, 0.14));
-      const len = range(23, 147),
-        h = range(12, 106),
-        v = range(0.07, 0.62);
+
+      const tallBlade = k % 4 === 0;
+      const len = tallBlade ? range(72, 169) : range(21, 108),
+        h = tallBlade ? range(58, 116) : range(12, 70);
+      const v = range(0.08, 0.39);
       const pts = [
-        [x, y, range(1.3, 5.3)],
-        [x + len * (v + 0.09), y - h * 0.57, range(0.68, 5.1)],
-        [x + len * 0.72, y - h * 0.83, range(0.33, 2.7)],
-        [x + len, y - h * range(0.46, 1.18), 0],
+        [x, y, range(0.6, 4)],
+        [x + len * v, y - h * 0.6, tallBlade ? range(2, 7.1) : range(1, 4.8)],
+        [x + len * 0.72, y - h * 0.87, range(0.4, 3.3)],
+        [x + len, y - h * range(0.54, 1.28), 0],
       ];
-      if (k % 7 === 0 && s > 0.45) grasses.push({ matrix: c.getTransform(), pts, alpha: 0.55 * a });
-      else new InkBrush(pts).draw(k % 3 ? ink : gray, range(0.24, 0.96) * a, k % 6 === 0 ? 0.44 : 0);
+      if (k % 8 === 0 && s > 0.45)
+        grasses.push({ matrix: c.getTransform(), pts, alpha: range(0.42, 0.89) * a * (tall ? 1 : 0.52) });
+      else new InkBrush(pts).draw(k % 3 ? ink : gray, range(0.36, 0.99) * a, tallBlade ? 0.83 : 0);
     }
     if (tall)
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 3; k++) {
         const root = k === 0 ? 108 : range(-15, 108),
-          length = range(185, 304),
-          rise = k === 0 ? 231 : range(95, 193);
+          length = range(k === 0 ? 258 : 180, 304),
+          // 主穗从前蹄右边挑出，靠左的副穗压低，避免与蹄尖相切。
+          rise = k === 0 ? 231 : range(82, s > 0.95 ? 129 : 174);
         const stem = curve(
           [
             [root, 1],
@@ -518,8 +519,12 @@ function brushes(c, dark, grasses) {
           false,
           2,
         );
-        line(stem, range(0.52, 1.26), ink, 0.9 * a);
-        for (let i = Math.round(stem.length * 0.73); i < stem.length - 3; i += 2) {
+
+        const stalk = stem
+          .filter((_, i) => i % 10 === 0)
+          .map(([x, y], i) => [x, y, 1.9 - (1.4 * i * 10) / stem.length]);
+        new InkBrush(stalk).draw(ink, 0.8 * a, 0);
+        for (let i = Math.round(stem.length * 0.73); i < stem.length - 3; i += 3) {
           const q = stem[i],
             t = i / stem.length;
           const v = unit(sub(stem[i + 2], q)),
@@ -530,80 +535,53 @@ function brushes(c, dark, grasses) {
           const end = add(q, add(mul(v, l), mul(n, side * l * range(0.28, 0.6))));
           new InkBrush([
             [...q, 0.2],
-            [...mid, range(0.9, 4)],
+            [...mid, range(0.9, 5.3)],
             [...end, 0],
           ]).draw(ink, range(0.43, 0.96) * a, 0);
         }
       }
+    // 草根聚墨，短叶穿插，避免长叶逐根悬在地面上。
+    for (let j = 0; j < 24; j++) {
+      const u = range(-87, 126);
+      blot(u, range(-5, 8), range(1, 6), j % 4 ? gray : ink, a * range(0.15, 0.46));
+      if (j % 3 === 0) {
+        const h = range(15, 52);
+        new InkBrush([
+          [u, 3, 5],
+          [u + h * 0.45, -h * 0.72, range(3, 7)],
+          [u + h * 1.21, -h, 0],
+        ]).draw(ink, a * range(0.45, 0.9), 1.1);
+      }
+    }
     c.restore();
+    rand = fieldRand;
   }
+
   function rock(x, y, s) {
     c.save();
     c.translate(x, y);
     c.scale(s, s);
-    const path = polygon(
-      curve(
-        [
-          [-101, 0],
-          [-86, -21],
-          [-59, -32],
-          [-32, -50],
-          [5, -62],
-          [18, -56],
-          [47, -54],
-          [69, -41],
-          [91, -12],
-          [94, -1],
-          [37, 2],
-          [-25, -2],
-        ],
-        true,
-      ),
-    );
-    fill(path, p.sky, 0.64);
-    c.save();
-    c.clip(path);
-    for (let i = 0; i < 140; i++) {
-      const v = range(-92, 95),
-        h = range(-58, 1);
-      dot(
-        v,
-        h,
-        range(3, 36),
-        range(1, 7),
-        i % 5 === 1 ? p.mist : p.deep,
-        range(0.04, 0.5),
-        v > 6 ? 0.61 : -0.69,
-      );
+    // 侧卧的石块以几笔相咬，外沿靠皴点成形，不围封闭的边。
+    const ink = dark ? p.mist : p.ink;
+    for (const [x0, y0, x1, y1, x2, y2, w, a] of [
+      [-98, 1, -29, -24, 94, -3, 54, 0.41],
+      [-89, -6, -33, -41, 39, -48, 29, 0.95],
+      [-89, -10, -42, -7, 17, 1, 24, 0.83],
+      [-45, -28, 12, -33, 73, -12, 31, 0.49],
+      [13, -55, 52, -42, 93, 0, 19, 0.96],
+      [-12, -19, 38, -9, 71, -3, 12, 0.72],
+    ]) {
+      new InkBrush([
+        [x0, y0, 1],
+        [x1, y1, w],
+        [x2, y2, 2],
+      ]).draw(ink, a, 1.52);
     }
-    new InkBrush([
-      [-97, -5, 6],
-      [-62, -40, 24],
-      [5, -61, 18],
-      [67, -44, 8],
-      [93, -4, 17],
-    ]).draw(p.ink, 0.95, 1);
-    new InkBrush([
-      [-61, -3, 0],
-      [-12, -35, 31],
-      [42, -28, 25],
-      [69, -14, 2],
-    ]).draw(p.mist, 0.61, 1);
-    c.restore();
-    line(
-      [
-        [-88, -24],
-        [-49, -38],
-        [-29, -52],
-        [3, -61],
-        [35, -54],
-        [64, -47],
-        [90, -19],
-      ],
-      2.8,
-      dark ? p.mist : p.deep,
-      0.7,
-    );
+    for (let i = 0; i < 75; i++) {
+      const u = range(-1, 1),
+        v = (1 - u * u) * range(-53, 1);
+      blot(u * 89, v, range(1, 7), i % 4 ? ink : p.paper, range(0.16, 0.5));
+    }
     c.restore();
   }
   function field(w, h, stack, x, y, s) {
@@ -624,7 +602,7 @@ function brushes(c, dark, grasses) {
       [0.53, 127, 0.26],
     ])
       grass(u * width, v, z, 0.53, z > 0.55);
-    for (let j = 0; j < 410; j++) {
+    for (let j = 0; j < 90; j++) {
       const u = range(0, width),
         v = range(16, 151);
       dot(u, v, range(0.5, 4), range(0.3, 1.8), p.sky, range(0.12, 0.38));
@@ -638,8 +616,8 @@ function brushes(c, dark, grasses) {
     ]) {
       const X = u * width,
         Y = Math.min(v * floor, v * 180);
-      haze(X + 37, Y + 10, 250 * z, 41 * z, 0.12, p.sky, 0.41);
-      for (let k = 0; k < 194; k++) {
+      haze(X + 37, Y + 10, 250 * z, 41 * z, 0.12, p.sky, 0.22);
+      for (let k = 0; k < 42; k++) {
         const a = range(-135, 237) * z,
           b = range(-8, 23) * z;
         dot(
@@ -678,7 +656,7 @@ function relief(ctx, d) {
       const fine = hash(x, y, 120) - 0.5;
       const flow = grid[((y & 255) << 8) + (x & 255)];
       const dry = grid[(((x * 4) & 255) << 8) + ((y * 4) & 255)];
-      const r = (x > d * 666 && y < d * 215 ? 0.58 : 1) * d;
+      const r = (x > d * 666 && y < d * 215 ? 0.82 : 2.05) * d;
       const u = Math.round(r * (flow * 1.8 + dry * 0.96 + fine * 0.46)),
         v = Math.round(r * (dry * 1.53 + fine * 0.88));
       const j = i + 4 * (u + w * v);
@@ -739,32 +717,37 @@ export function paintWind(c, dark, { x, y, s }, art, grasses, t) {
   c.lineCap = 'round';
   c.translate(x, y);
   c.scale(s, s);
-  c.strokeStyle = dark ? p.white : p.ink;
+  c.fillStyle = dark ? p.white : p.ink;
   for (const [index, { points, opacity, tail }] of art.locks.entries()) {
     const phase = index * 0.69;
     const amount = wind(t, phase) * (tail ? 12 : 8);
-    for (let j = 0; j < 11; j++) {
-      c.globalAlpha = opacity * (dark ? 0.28 : 0.39) * (j % 3 === 0 ? 0.54 : 1);
-      c.lineWidth = j % 3 === 0 ? 2.3 : 0.6 + (j % 4) * 0.22;
+
+    // 留在风层的细束仍沿相同法线分锋，根部固定。
+    for (const side of [-1, 1]) {
+      c.globalAlpha = opacity * (side < 0 ? 0.56 : 0.36) * (dark ? 0.82 : 1);
       c.beginPath();
       const start = tail ? Math.floor(points.length * 0.25) : 0;
-      const count = points.length - start;
-      for (let i = start; i < points.length - Math.floor((j % 5) * count * 0.037); i++) {
-        const u = (i - start) / count;
-        const [px, py, width, nx, ny] = points[i];
-        const drift = u * u * (amount + 1.6 * Math.sin(phase + j + u * 3 + t));
-        const offset = width * ((j - 5) * 0.091 + 0.1 * Math.sin(j + i * 0.11)) + u * u * (j - 5) * 0.83;
-        const x = px + offset * nx - drift * 0.28,
-          y = py + offset * ny + drift;
-        if ((i + j * 3) % 17 === 0 && j % 3 !== 1) c.moveTo(x, y);
-        else c.lineTo(x, y);
+      const end = points.length - 1 - Math.floor(points.length * (side < 0 ? 0.1 : 0.19));
+      for (const edge of [-1, 1]) {
+        for (let k = start; k <= end; k++) {
+          const i = edge === -1 ? k : end - (k - start);
+          const u = (i - start) / (end - start);
+          const [px, py, width, nx, ny, dry, split] = points[i];
+          const drift = u * u * (amount + 1.7 * Math.sin(phase + side + u * 3 + t));
+          const wet = side > 0 ? dry : split;
+          const pressure = (0.25 + wet) * (1 - smooth((u - 0.59) / 0.41) * (1 - wet));
+          const d =
+            side * (width * 0.19 + u * u * 2.3 + (split - 0.5) * 1.65) +
+            edge * (width * 0.23 + 0.49) * Math.sin(PI * u) ** 0.5 * pressure;
+          c.lineTo(px + d * nx - drift * 0.28, py + d * ny + drift);
+        }
       }
-      c.stroke();
+      c.fill();
     }
   }
   // 蹄下墨屑有各自的寿命，首尾透明。
   c.fillStyle = dark ? p.white : p.middle;
-  for (let i = 0; i < 27; i++) {
+  for (let i = 0; i < 14; i++) {
     const f = (t * (0.16 + 0.09 * hash(i, 1, 2)) + hash(i, 2, 8)) % 1;
     const a = 50 + hash(i, 4, 3) * 370 - f * 93;
     const b = 754 - hash(i, 3, 2) * 60 - f * 62;
@@ -773,17 +756,17 @@ export function paintWind(c, dark, { x, y, s }, art, grasses, t) {
     c.ellipse(a, b, 0.9 + hash(i, 1, 6) * 3.2, 1.15, -0.52, 0, TAU);
     c.fill();
   }
-  c.strokeStyle = dark ? p.white : p.deep;
+  c.fillStyle = dark ? p.white : p.deep;
   for (const [i, { matrix, pts, alpha }] of grasses.entries()) {
     const move = wind(t, i * 0.36) * 10;
     const [root, a, b, tip] = pts;
     c.setTransform(matrix);
     c.globalAlpha = alpha;
-    c.lineWidth = root[2] * 0.65;
     c.beginPath();
     c.moveTo(root[0], root[1]);
     c.bezierCurveTo(a[0], a[1], b[0] + move * 0.6, b[1], tip[0] + move, tip[1] + move * 0.55);
-    c.stroke();
+    c.bezierCurveTo(b[0] + move * 0.6, b[1] - b[2], a[0], a[1] - a[2], root[0] - root[2], root[1]);
+    c.fill();
   }
   c.restore();
 }

@@ -138,6 +138,10 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 
 奔马由关节、肌理笔路和毛束构成，明暗两套墨稿分别缓存。桌面左侧绘马、右侧题字，紧凑布局把题字移到上方，奔马和风草收在下方。鬃尾细束、草叶和蹄下墨屑随引擎时钟轻动，开启系统「减少动态效果」后保持静止。
 
+V2 沿用 V1 的骨链、轮廓与毛束。对照[中国美术馆展出的《奔马图》](https://www.namoc.cn/namoc/zhanlan/202309/9d662fda81f0441b8ec9531a7dde05ec.shtml)和[四川美术馆收录的《群马》](https://zhmsg.cd168.cn/Mobile/Center/WorkFomousInfo/108)，把浓墨集中在颈下、胸前和关节，肩背多留纸白。`horseArt.js` 中的 `washes` 按各部位原有肌肉笔路的顺序控制用墨量。鬃尾由 `InkBrush.sweep` 顺毛束分锋，`rake` 补出断续的干笔。改笔墨时可以单独调整这些参数。
+
+本地保有 `tasks/assets/ink-horse-v1.html` 时，启动开发服务器后执行 `python scripts/compare-horse.py`，可核对两版曲面、肌肉和毛束的控制点。脚本在 `test-results/horse-v2/` 输出同构图对照、局部近观与计时记录。计时分别覆盖首次绘制马身和风层提交绘制指令的耗时，不含整页合成。
+
 运行 `pnpm dev --port 5173` 后执行 `python scripts/verify-horse.py`，可检查首页切换、响应式布局、风层和资源清理。截图写入 `test-results/horse-live/`。执行 `node scripts/build-lotus-fish.mjs horse` 可生成默认展示骏马的离线首页 `artifacts/horse.html`。
 
 ### 墨虾戏水

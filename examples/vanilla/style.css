@@ -747,17 +747,17 @@ body[data-theme="dark"] .submit {
   }
 }
 
-/* 窄栏首行放“试写”和三个词，第二行放四个词。 */
-@container (max-width: 610px) {
+/* 窄栏只排八个题句，避免单个按钮挤到第三行。 */
+@container (max-width: 690px) {
   .examples {
     display: grid;
     grid-template-columns: repeat(4, auto);
     gap: 6px 10px;
   }
   .examples-label {
-    justify-self: end;
+    display: none;
   }
-  .example:nth-child(5)::before {
+  .example:nth-child(6)::before {
     content: none;
   }
 }
@@ -804,6 +804,33 @@ body[data-theme="dark"] .submit {
 /* 右侧保留一列书法的宽度。横排时，各意象共用同一块首页内容区。 */
 #stage:has([data-layout="wide"]) .hero {
   max-width: 58%;
+}
+#stage:has([data-layout="wide"] .ink-horse) .hero {
+  left: 56.5%;
+  top: 45%;
+  width: min(710px, 39%);
+  row-gap: 10px;
+}
+#stage:has([data-layout="wide"] .ink-horse) {
+  container: horse-stage / size;
+}
+#stage:has(.ink-horse) .bottom-meta {
+  color: var(--ink);
+  text-shadow: 0 0 4px var(--paper);
+}
+@container horse-stage (max-width: 1490px) {
+  .brand-en { font-size: 8px; letter-spacing: .14em; }
+}
+@container horse-stage (max-width: 1190px) {
+  .brand-en { display: none; }
+  .brand { gap: 8px; }
+  .hero h1 { font-size: 8cqw; }
+}
+#stage:has([data-layout="wide"] .ink-horse) .examples {
+  margin-top: 12px;
+}
+#stage:has([data-layout="stacked"] .ink-horse) .hero {
+  top: 37%;
 }
 #stage:has([data-layout="wide"][data-fish]) .hero {
   top: 36%;

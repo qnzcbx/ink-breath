@@ -64,7 +64,7 @@ pnpm dev
 | 属性 | 行为与默认值 |
 | --- | --- |
 | `text` | 要显示的文字，默认空字符串 |
-| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`fish`、`shrimp`、`lotus`、`rain`、`lotus-fish`、`lotus-rain`，默认 `auto` |
+| `motif` | `auto`、`none`、`mountain`、`bamboo`、`plum`、`horse`、`fish`、`shrimp`、`lotus`、`rain`、`lotus-fish`、`lotus-rain`，默认 `auto` |
 | `bamboo` | 可选的竹景参数，见下方 `BambooOptions` |
 | `theme` | `light` 或 `dark`，默认 `light` |
 | `renderer` | `auto`、`webgl` 或 `canvas`，默认 `auto` |
@@ -81,7 +81,7 @@ pnpm dev
 
 ### 常驻背景与触碰反馈
 
-山、竹、梅、游鱼、墨虾和荷塘在入场渐显后保持原有浓淡，直到切换或清空场景。题字仍会随时间变淡，流体墨迹、山雾和水纹各自消散，不改变背景的透明度。
+山、竹、梅、骏马、游鱼、墨虾和荷塘在入场渐显后保持原有浓淡，直到切换或清空场景。题字仍会随时间变淡，流体墨迹、山雾和水纹各自消散，不改变背景的透明度。
 
 开启 `interactive` 时，轻点或划过山体会泛起一缕薄雾，约两秒后散去。触碰竹景会带动附近的叶片短暂偏转，竹竿和主枝保持稳定。雾与叶动都不擦除背景，即使未输入文字，显式指定的山、竹也能响应。划过书法仍可拂去文字，轻点留白仍可落墨。
 
@@ -132,6 +132,14 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 
 运行 `node scripts/build-lotus-fish.mjs` 生成可离线打开的 `artifacts/lotus-fish.html`，默认显示「鱼戏莲叶」。运行 `python scripts/verify-lotus-fish.py` 通过 Playwright 检查离线加载、场景切换、荷叶触碰和明暗主题。各尺寸截图及穿叶过程保存在 `test-results/pond/`。
 
+### 骏马踏风
+
+点击首页「骏马踏风」，或在自动模式下输入含「马」「馬」「骏」「駿」的题句即可切换。也可用 `ink.setMotif('horse')` 或 `<InkScene motif="horse" text="骏马踏风" />` 固定意象，保留自定义题字。
+
+奔马由关节、肌理笔路和毛束构成，明暗两套墨稿分别缓存。桌面左侧绘马、右侧题字，紧凑布局把题字移到上方，奔马和风草收在下方。鬃尾细束、草叶和蹄下墨屑随引擎时钟轻动，开启系统「减少动态效果」后保持静止。
+
+运行 `pnpm dev --port 5173` 后执行 `python scripts/verify-horse.py`，可检查首页切换、响应式布局、风层和资源清理。截图写入 `test-results/horse-live/`。执行 `node scripts/build-lotus-fish.mjs horse` 可生成默认展示骏马的离线首页 `artifacts/horse.html`。
+
 ### 墨虾戏水
 
 在首页点「墨虾戏水」，或输入「群虾戏水」「蝦戏清波」等含「虾」「蝦」的题句。鱼虾同句沿用鱼景。固定虾景可调用 `ink.setMotif('shrimp')`，Vue 使用 `<InkScene motif="shrimp" text="墨虾戏水" interactive />`。
@@ -142,9 +150,9 @@ Vue 属性与 Core 构造参数均接受 `BambooOptions`。Core 可用 `ink.conf
 
 ### 小屏题字
 
-山、竹、梅、鱼、虾、荷雨和鱼莲共用 `src/core/sceneLayout.ts`。按宿主尺寸判断，宽度不超过 850px、高度不超过 500px，或宽度不超过 1024px 的竖屏，题字均横排在品牌与招呼语之间。各意象独立计算下方景物的大小和锚点。常规桌面继续使用竖排题字，`textLayout="top"` 仍可显式指定顶部布局。
+山、竹、梅、马、鱼、虾、荷雨和鱼莲共用 `src/core/sceneLayout.ts`。按宿主尺寸判断，宽度不超过 850px、高度不超过 500px，或宽度不超过 1024px 的竖屏，题字均横排在品牌与招呼语之间。各意象独立计算下方景物的大小和锚点。常规桌面继续使用竖排题字，`textLayout="top"` 仍可显式指定顶部布局。
 
-运行 `pnpm dev --port 5173` 后执行 `python scripts/verify-fish.py`。脚本在六种尺寸下检查七个意象的实际字形边界，在五种尺寸下分别采样 240 帧，检查小鱼绕叶一周时的鱼体遮挡。另在四种尺寸下分别采样 800 帧，检查自然游动和指针扰动时主鱼与左下锦鲤的轮廓间距。默认将间距记录、明暗主题截图和 200 帧游动画面保存至 `test-results/fish09/`，可通过 `INK_VERIFY_OUTPUT` 指定输出目录。
+运行 `pnpm dev --port 5173` 后执行 `python scripts/verify-fish.py`。脚本在六种尺寸下检查八个意象的实际字形边界，在五种尺寸下分别采样 240 帧，检查小鱼绕叶一周时的鱼体遮挡。另在四种尺寸下分别采样 800 帧，检查自然游动和指针扰动时主鱼与左下锦鲤的轮廓间距。默认将间距记录、明暗主题截图和 200 帧游动画面保存至 `test-results/fish09/`，可通过 `INK_VERIFY_OUTPUT` 指定输出目录。
 
 `python scripts/verify-fish-motion.py` 会从 Vanilla 首页的实际 Canvas 采集 31 秒的连续画面，以每秒 20 帧写入 `test-results/swim13/frames/`。红圈仅标出测试触点。脚本还检查轻触、快速划过、持续接触、场景切换和暂停恢复。
 

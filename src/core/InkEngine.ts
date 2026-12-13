@@ -4,6 +4,7 @@ import { resolveScene } from './SceneResolver';
 import { stacked } from './sceneLayout';
 import { createCalligraphy } from './calligraphy/Calligraphy';
 import { BambooScene } from './motifs/Bamboo';
+import { HorseScene } from './motifs/Horse';
 import { PlumScene } from './motifs/Plum';
 import { MountainScene } from './motifs/Mountain';
 import { createFish } from './motifs/Fish';
@@ -60,6 +61,7 @@ export class InkEngine {
   private calligraphy;
   private bamboo?: BambooScene;
   private plum?: PlumScene;
+  private horse?: HorseScene;
   private mountain?: MountainScene;
   private bambooOptions: BambooOptions;
   private drawFish;
@@ -164,6 +166,7 @@ export class InkEngine {
       this.env.state.dark = theme === 'dark';
       this.bamboo?.configure(this.bambooOptions, this.time);
       this.plum?.configure(this.time);
+      this.horse?.configure(this.time);
       this.shrimp?.draw(this.time);
     }
     this.env.pondScene?.configureTheme();
@@ -218,6 +221,7 @@ export class InkEngine {
     this.drawFish.reset();
     this.bamboo?.destroy(); this.bamboo = undefined;
     this.plum?.destroy(); this.plum = undefined;
+    this.horse?.destroy(); this.horse = undefined;
     this.mountain?.destroy(); this.mountain = undefined;
     this.shrimp = undefined;
     this.renderer.dispose(); this.root.remove(); this.releasePosition();
@@ -245,6 +249,7 @@ export class InkEngine {
     const elapsed = Math.max(0, now - this.last); this.last = now; this.time += elapsed;
     this.bamboo?.frame(this.time);
     this.plum?.frame(this.time);
+    this.horse?.frame(this.time);
     this.mountain?.frame(this.time);
     // 独立观竹时背景被纸面遮住，保留流体缓冲，回到首页再继续。
     if (!this.bamboo?.standalone) {
@@ -268,6 +273,8 @@ export class InkEngine {
       this.bamboo = undefined;
       this.plum?.destroy();
       this.plum = undefined;
+      this.horse?.destroy();
+      this.horse = undefined;
     }
     this.scene = text;
     e.motifCtx.clearRect(0, 0, e.W, e.H); e.motifRect = null; e.dirtyMotif = true; s.motifKind = '';
@@ -287,6 +294,11 @@ export class InkEngine {
       s.motifKind = '竹';
       this.bamboo ??= new BambooScene(e, this.root);
       this.bamboo.configure(this.bambooOptions, this.time);
+    }
+    else if (text === '马') {
+      s.motifKind = '马';
+      this.horse ??= new HorseScene(e, this.root);
+      this.horse.configure(this.time);
     }
     else if (text === '梅') {
       s.motifKind = '梅';
@@ -309,7 +321,7 @@ export class InkEngine {
   private hitScenery(x: number, y: number, dx = 0, dy = 0): boolean {
     if (this.env.state.motifKind === '鱼') return this.drawFish.hit(x, y, this.time * .001, dx, dy);
     return this.mountain?.hit(x, y, dx, this.time) ?? this.bamboo?.hit(x, y, dx, dy, this.time)
-      ?? this.plum?.hit(x, y) ?? this.shrimp?.hit(x, y, this.time) ?? false;
+      ?? this.horse?.hit(x, y) ?? this.plum?.hit(x, y) ?? this.shrimp?.hit(x, y, this.time) ?? false;
   }
   private eraseGlyph(x: number, y: number, radius: number): void {
     const e = this.env;

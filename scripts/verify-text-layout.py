@@ -78,15 +78,15 @@ with sync_playwright() as p:
             return drawPond(image,...args);
           };
           e.resume();
-          for(const name of ['mountain','bamboo','plum','fish','shrimp','lotus','lotus-rain','lotus-fish']){
+          for(const name of ['mountain','bamboo','plum','horse','fish','shrimp','lotus','lotus-rain','lotus-fish']){
             e.setMotif(name);
-            const layer=host.querySelector('.ink-bamboo,.ink-plum,.ink-lotus-rain');
+            const layer=host.querySelector('.ink-bamboo,.ink-plum,.ink-horse,.ink-lotus-rain');
             if(layer){
               for(let i=0;i<1500 && layer.dataset.ready!=='true';i++)
                 await new Promise(resolve=>setTimeout(resolve,20));
               if(layer.dataset.ready!=='true')throw Error(name+' not ready');
             }
-            const art=layer?.querySelector('canvas') ?? layer;
+            const art=name==='horse' ? layer : layer?.querySelector('canvas') ?? layer;
             const values=[];
             let last=0;
             leafAlpha=0;

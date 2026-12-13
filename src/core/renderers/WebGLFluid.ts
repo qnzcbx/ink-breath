@@ -118,7 +118,7 @@ class InkFluid{
   this.use(P.advection,this.dye.write,{uSource:this.tex(this.dye.read,0),uVelocity:this.tex(this.velocity.read,1),uDt:dt,uDissipation:Math.exp(-dt*(.085+(.50-env.state.density)*.09)),uDiffusion:clamp(dt*.10,.001,.017),uTexel:this.dyeTex});this.dye.swap();
   let age=(time-env.state.createTime)/1000;
   if(env.state.phrase||env.explicitMotif){env.state.progress=clamp(age/3.2,0,1);env.state.progress=smooth(env.state.progress);env.state.opacity=clamp(age/.82,0,1);if(age>28)env.state.opacity=lerp(1,.38,clamp((age-28)/22,0,1));if(age>2.8)env.setStatus('字在水中，墨在风里')}
-  const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅';
+  const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
   const painted = env.state.motifKind === '鱼' || env.state.motifKind === '虾';
   this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uPainted:+painted,uWash:overlay ? .22 : env.pondScene?.lotusFish ? .25 : painted && !env.pondScene?.hasLotus ? .32 : 1,uMotifOpacity:env.state.motif && !overlay ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
   if(env.state.auto&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}

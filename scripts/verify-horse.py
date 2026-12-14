@@ -55,11 +55,13 @@ def demo(browser):
             }"""), (w, h)
             page.screenshot(path=OUT / f'{mode}-{w}x{h}.png', animations='disabled')
     page.locator('button[data-phrase="鱼游浅底"]').evaluate('b=>b.click()')
+    page.wait_for_selector('.ink-horse',state='detached')
     assert not page.locator('.ink-horse').count()
     page.locator('#motif').select_option('horse', force=True)
     page.wait_for_selector(READY, state='attached')
     assert page.locator('#phrase').input_value() == '鱼游浅底'
     page.locator('#clearBtn').evaluate('b=>b.click()')
+    page.wait_for_selector('.ink-horse',state='detached')
     assert not page.locator('.ink-horse').count()
     page.close()
 
@@ -81,7 +83,7 @@ def engine(browser):
         const base=pixels(0), wind=pixels(1);
         __tick(1,750);
         return a.stats.motif==='马' && base===pixels(0) && wind!==pixels(1)
-          && a.horse.hit(300,350) && !a.horse.hit(1200,100);
+          && a.verse.pointer('down',300,350) && !a.verse.pointer('down',1200,100);
     }""")
     page.evaluate("a.pause();window.still=pixels(1);__tick(4)")
     assert page.evaluate("still===pixels(1)")

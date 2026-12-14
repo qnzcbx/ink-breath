@@ -10,7 +10,7 @@ from browser_helpers import INIT, tick
 OUT = Path(os.getenv('INK_VERIFY_OUTPUT', Path(__file__).resolve().parents[1] / 'test-results/fish09'))
 OUT.mkdir(parents=True, exist_ok=True)
 URL = os.getenv('INK_TEST_URL', 'http://127.0.0.1:5173')
-SCENES = ['mountain', 'bamboo', 'plum', 'fish', 'lotus-rain', 'lotus-fish', 'shrimp', 'horse']
+SCENES = ['mountain', 'bamboo', 'plum', 'fish', 'lotus-rain', 'lotus-fish', 'shrimp', 'horse','boat']
 SIZES = [(1440,900), (1024,768), (768,560), (390,844), (320,568), (844,390)]
 errors = []
 measurements = []
@@ -52,6 +52,7 @@ def open_demo(browser, backend):
 def scene(page, name):
     page.evaluate('letters.length=0')
     page.locator('button[data-phrase]').nth(SCENES.index(name)).evaluate('b=>b.click()')
+    page.wait_for_selector(f'[data-motif={name}] canvas',state='attached')
     page.evaluate('document.fonts.ready')
     if name in ['plum','bamboo','lotus-rain','horse']:
         page.wait_for_selector(f'.ink-{name}[data-ready=true]',state='attached')
@@ -59,22 +60,27 @@ def scene(page, name):
 
 
 def layouts(page):
+    page.evaluate("document.querySelectorAll('.hero .fade-in').forEach(el => el.getAnimations().forEach(a => a.finish()))")
     for w,h in SIZES:
         page.set_viewport_size(dict(width=w,height=h))
         page.wait_for_timeout(120)
+        controls = None
         for name in SCENES:
             scene(page,name)
             metric=page.evaluate("""() => {
               const rows=letters.slice(-4);
               const rect=s=>document.querySelector(s).getBoundingClientRect();
-              return {rows,header:rect('.header').bottom, title:rect('h1').top,
+              return {rows,controls:['#greeting','#searchbox','#phrase'].map(rect),header:rect('.header').bottom, title:rect('h1').top,
                 input:rect('#searchbox'),examples:rect('.examples').bottom,
                 overflow:document.documentElement.scrollWidth>innerWidth};
             }""")
+            if controls is None:
+                controls = metric['controls']
+            assert metric['controls'] == controls, (w, name, controls, metric['controls'])
             measurements.append([w,h,name,metric])
             chars=metric['rows']
             assert len(chars)==4 and not metric['overflow'], (w,name,metric)
-            if w<=850:
+            if w<=850 or (name=='boat' and w<=1024):
                 assert max(c['y'] for c in chars)-min(c['y'] for c in chars)<1, (w,name,metric)
                 assert all(metric['header'] <= c['t'] < c['b'] <= metric['title']
                            and 0 <= c['l'] < c['r'] <= w for c in chars), (w,name,metric)
@@ -83,34 +89,37 @@ def layouts(page):
                 assert min(c['l'] for c in chars)>metric['input']['right'], (w,name,metric)
             page.screenshot(path=OUT/f'{name}-{w}.png',animations='disabled')
             assert not errors,errors
-        print(w,'all eight layouts passed',flush=True)
+        print(w,'all nine layouts passed',flush=True)
     (OUT/'layout.json').write_text(json.dumps(measurements,ensure_ascii=False,indent=2),encoding='utf-8')
 
 
 def pupils(page):
-    # 从实际中轴找到主鱼的两眼，检查主题反色后瞳孔中心依旧保持深色。
+    # 直接在公开画层记录主鱼两侧瞳孔落笔位置，再采样画完的像素。
     values = page.evaluate("""async () => {
-      const { paintFish } = await import('/src/core/motifs/fishArt.js');
-      const { fishModel, spine } = await import('/src/core/motifs/fishModel.js');
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 320;
-      const c = canvas.getContext('2d', {willReadFrequently:true});
-      c.translate(160,160);
-      c.scale(3,3);
-      const model = fishModel(91, 'ink', true), values = [];
-      for (const dark of [false, true]) for (const beat of [0, 2, 4]) {
-        const pose = {pattern:'ink', seed:91, pond:false, beat, effort:0.7, angle:2.09, bend:1.56, alpha:1};
-        c.fillStyle = dark ? '#171c1d' : '#f8f6f0';
-        c.fillRect(-60,-60,120,120);
-        paintFish(c, pose, dark);
-        const body = spine(model, pose);
-        for (const side of [-0.87, 0.97]) {
-          const [x,y] = body.frame(0.099, side)(0,0);
-          const [r,g,b] = c.getImageData(160+3*x,160+3*y,1,1).data;
-          values.push({dark,beat,side,lightness:(r+g+b)/3});
+      const {VerseBridge}=await import('/src/core/scenery/VerseBridge.ts')
+      const host=document.createElement('div'), scene=new VerseBridge(host,{container:host})
+      scene.resize(1672,941,1.55)
+      scene.select('鱼',0);await scene.ready
+      const values=[]
+      for(const dark of [false,true]){
+        scene.theme(dark?'dark':'light')
+        const c=scene.source.getContext('2d'),ellipse=c.ellipse.bind(c),eyes=[]
+        c.ellipse=(x,y,rx,ry,...args)=>{
+          if(Math.abs(rx-4.6)<1e-4||Math.abs(rx-4.6*.86)<1e-4)
+            eyes.push(c.getTransform().transformPoint({x,y}))
+          ellipse(x,y,rx,ry,...args)
+        }
+        for(const beat of [100,2000,4000]){
+          eyes.length=0;scene.frame(beat)
+          if(eyes.length<2)throw Error('missing pupils')
+          for(const {x,y} of eyes.slice(-2)){
+            const [r,g,b]=c.getImageData(x,y,1,1).data
+            values.push({dark,beat,x,y,lightness:(r+g+b)/3})
+          }
         }
       }
-      return values;
+      scene.destroy()
+      return values
     }""")
     for eye in values:
         assert eye['lightness'] < 80, eye
@@ -131,11 +140,11 @@ def themes(page):
 # 复用真实画笔和轨迹。按列比较可见像素边界，同时覆盖自然游动及指针干扰。
 CLEARANCE = """// 分别读取左下锦鲤与主鱼在同一帧的实际轮廓。水纹、气泡、浮萍不计入遮挡。
 async ({w,h,frames})=>{
-  const { createFish } = await import('/src/core/motifs/Fish.ts');
-  const draw=createFish({W:w,H:h,state:{dark:false,motifCreateTime:0}});
-  const canvas=document.createElement('canvas');
-  const width=canvas.width=Math.ceil(w*.72),height=canvas.height=Math.ceil(h*.54);
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const {VerseBridge}=await import('/src/core/scenery/VerseBridge.ts')
+  const host=document.createElement('div'),scene=new VerseBridge(host,{container:host})
+  scene.resize(w,h,1);scene.select('鱼',0);await scene.ready
+  const width=Math.ceil(w*.72),height=Math.ceil(h*.54)
+  const ctx=scene.source.getContext('2d')
   ctx.translate(0,height-h);
   const capture=()=>ctx.getImageData(0,0,width,height).data;
   const reset=()=>{ctx.save();ctx.resetTransform();ctx.clearRect(0,0,width,height);ctx.restore()};
@@ -154,12 +163,17 @@ async ({w,h,frames})=>{
     }
     return gradient(...a);
   };
+  // The ready frame already contains the shoal. Verify reuse before measuring 800 new frames.
+  count=0;
+  scene.frame(0);
+  if(count!==0 || !ctx.getImageData(0,0,w,h).data.some((v,i)=>i%4===3&&v>0))
+    throw Error('missing or repainted ready frame');
   let min=Infinity, closest, samples=0;
   for(let n=0;n<frames;n++){
-    const t=n*.15;
+    const t=(n+1)*.15;
     count=0;
-    draw(ctx,t);
-    if(n>=200)draw.hit(w*(.36+.22*Math.cos(t*.84)),h*(.77+.15*Math.sin(t*1.65)),t);
+    scene.frame(t*1000);
+    if(n>=200)scene.pointer('move',w*(.36+.22*Math.cos(t*.84)),h*(.77+.15*Math.sin(t*1.65)));
     if(count!==(w<=600?2:3))throw Error('unexpected fish count '+count);
     const main=capture();
     let gap=height;
@@ -173,7 +187,7 @@ async ({w,h,frames})=>{
     if(gap<height)samples++;
     if(gap<min){min=gap;closest=+t.toFixed(2)}
   }
-  return {w,h,frames,samples,min,closest};
+  scene.destroy();return {w,h,frames,samples,min,closest};
 }"""
 
 
@@ -189,12 +203,10 @@ def clearance(page):
 
 # 使用真实游线和画笔，单独采样鱼体。绕叶小鱼走完一圈，检查长尾与邻鱼的遮挡。
 POND_CYCLE = """async ([W, H, count]) => {
-  const {createFish} = await import('/src/core/motifs/Fish.ts');
-  const draw = createFish({W, H, state:{dark:false, motifCreateTime:0},
-    pondScene:{hasLotus:true}});
-  const canvas = document.createElement('canvas');
-  const w = canvas.width = Math.round(W*.5), h = canvas.height = Math.round(H*.31);
-  const c = canvas.getContext('2d', {willReadFrequently:true});
+  const {VerseBridge}=await import('/src/core/scenery/VerseBridge.ts')
+  const host=document.createElement('div'),scene=new VerseBridge(host,{container:host})
+  scene.resize(W,H,1);scene.select('鱼荷',0);await scene.ready
+  const w=Math.round(W*.5),h=Math.round(H*.31),c=scene.source.getContext('2d')
   c.translate(0, h-H*.5);
   c.scale(.5,.5);
   const gradient = c.createLinearGradient.bind(c), stroke = c.stroke.bind(c), fill = c.fill.bind(c);
@@ -214,7 +226,7 @@ POND_CYCLE = """async ([W, H, count]) => {
   for(let i=0; i<frames; i++){
     fish = [];
     water = true;
-    draw(c, i*2*Math.PI/.22/frames);
+    scene.frame(i*2000*Math.PI/.22/frames);
     fish.push(pixels());
     if(fish.length!==count) throw Error('Fish count '+fish.length);
     for(let k=1; k<count; k++){
@@ -227,7 +239,7 @@ POND_CYCLE = """async ([W, H, count]) => {
       worst = Math.max(worst,common/size);
     }
   }
-  return {W,H,frames,worst};
+  scene.destroy();return {W,H,frames,worst};
 }"""
 
 
@@ -258,10 +270,11 @@ def motion(browser):
         const c=crop.getContext('2d');
         c.fillStyle=a.env.state.dark?'#171c1d':'#f8f6f0';
         c.fillRect(0,0,crop.width,crop.height);
-        c.drawImage(a.env.ctxMotif,0,-320);
+        c.drawImage(a.verse.source,0,-320);
         return crop.toDataURL('image/jpeg',.95).split(',')[1];
       };
     }""")
+    page.evaluate('a.verse.ready')
     frames=OUT/'frames'
     frames.mkdir(exist_ok=True)
     previous=None
@@ -277,10 +290,10 @@ def motion(browser):
             previous=image
             (frames/f'{start+offset:03d}.jpg').write_bytes(base64.b64decode(image))
     assert page.evaluate("""()=>{
-      const motif=()=>a.env.ctxMotif.toDataURL();
+      const motif=()=>a.verse.source.toDataURL();
       const current=motif();a.pause();__tick(5);
       if(motif()!==current)return false;
-      const render=()=>{a.env.motifCtx.clearRect(0,0,1440,900);a.drawFish(a.env.motifCtx,a.stats.time/1000);return motif()};
+      const render=()=>{a.verse.engine.frame(a.stats.time);return motif()};
       if(render()!==render())return false;
       a.destroy();return !__raf()&&!document.querySelector('canvas');
     }""")

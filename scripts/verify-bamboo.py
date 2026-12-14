@@ -29,16 +29,16 @@ with sync_playwright() as p:
     page.wait_for_selector('.ink-bamboo[data-ready=true]', state='attached')
     tick(page, 3)
     page.evaluate("""() => {
-      const canvas = document.querySelector('.ink-bamboo canvas');
-      window.pixels = () => new Uint32Array(canvas.getContext('2d')
-        .getImageData(0,0,canvas.width,canvas.height).data.buffer);
+      const canvas = () => ink.verse.layers.base;
+      window.pixels = () => new Uint32Array(canvas().getContext('2d')
+        .getImageData(0,0,canvas().width,canvas().height).data.buffer);
       window.base = pixels();
       window.diff = () => {
         const p=pixels();
         let changed=0, stem=0;
         for(let i=0;i<p.length;i++) if(p[i]!==base[i]){
           changed++;
-          if(i%canvas.width < canvas.width*.12 && i/canvas.width > canvas.height*.42) stem++;
+          if(i%canvas().width < canvas().width*.12 && i/canvas().width > canvas().height*.42) stem++;
         }
         return [changed,stem];
       };
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     assert page.evaluate('diff()') == [0, 0]
     page.evaluate('ink.pause()')
     assert page.evaluate('__raf()') == 0
-    page.evaluate("ink.resume();ink.setMotif('none')")
+    page.evaluate("ink.resume();ink.setMotif('none');ink.verse.ready")
     assert page.locator('.ink-bamboo').count() == 0
     page.evaluate("ink.setMotif('bamboo');ink.setTheme('dark');ink.configure({bamboo:{mode:'axis'}})")
     page.wait_for_selector('.ink-bamboo[data-mode=axis][data-ready=true]', state='attached')

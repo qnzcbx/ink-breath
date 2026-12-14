@@ -15,7 +15,7 @@ const { output } = await build({
     write: false,
     assetsInlineLimit: Infinity,
     modulePreload: false,
-    rollupOptions: { input: resolve('examples/vanilla/index.html') },
+    rollupOptions: { output: { inlineDynamicImports: true }, input: resolve('examples/vanilla/index.html') },
   },
 });
 const html = output.find((file) => file.fileName.endsWith('.html')).source;

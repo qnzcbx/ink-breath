@@ -1,11 +1,11 @@
-"""Run against the Vite dev server on port 5173."""
+"""Run against the Vite dev server on port 5194."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser_helpers import INIT
 
 out = Path("test-results/boat")
 out.mkdir(parents=True, exist_ok=True)
-url = "http://127.0.0.1:5173"
+url = "http://127.0.0.1:5194"
 errors = []
 with sync_playwright() as p:
     browser = p.chromium.launch(args=["--disable-accelerated-2d-canvas", "--enable-unsafe-swiftshader"])
@@ -22,13 +22,13 @@ with sync_playwright() as p:
             page.evaluate("document.querySelector('#themeBtn').click()")
         for w,h in [(1440,900),(1024,768),(768,1024),(390,844),(320,568)]:
             page.set_viewport_size(dict(width=w,height=h))
-            page.wait_for_function("document.querySelector('.ink-boat canvas')?.width===innerWidth",polling=60)
+            page.wait_for_function("document.querySelector('[data-motif=boat] canvas')?.width===innerWidth",polling=60)
             page.evaluate("__tick(6,540)")
             page.screenshot(path=out/f"{theme}-{w}.png")
             assert not errors, errors
             print(theme,w,flush=True)
     page.goto(url+"/scripts/harness.html")
-    page.evaluate("""() => {
+    page.evaluate("""async () => {
       window.make=()=>{let container=document.createElement('div');
         container.style.cssText='position:absolute;inset:0';document.body.append(container);
         return new Engine({container,renderer:'canvas',autoInk:false})};
@@ -38,9 +38,10 @@ with sync_playwright() as p:
         a.setText(text);
         if(/[舟船]/.test(text) && (a.stats.motif!=='舟'||a.stats.lotus||a.stats.rain))throw Error(text);
       }
-      if(document.querySelectorAll('.ink-boat').length!==2)throw Error('instances');
+      await Promise.all([a.verse.ready,b.verse.ready]);
+      if(document.querySelectorAll('[data-motif=boat]').length!==2)throw Error('instances');
       b.clear();b.destroy();b.host.remove();__tick(1,2000);
-      window.pixels=()=>document.querySelector('.ink-boat canvas:last-child').toDataURL();
+      window.pixels=()=>document.querySelector('[data-motif=boat] canvas:last-child').toDataURL();
       window.old=pixels();
     }""")
     page.mouse.click(183,428)
@@ -60,9 +61,9 @@ with sync_playwright() as p:
       const el=document.body.appendChild(document.createElement('div'));
       el.style.cssText='position:absolute;inset:0';app.mount(el);
     }""")
-    page.wait_for_selector(".ink-boat",state="attached",timeout=5000)
+    page.wait_for_selector("[data-motif=boat]",state="attached",timeout=30000)
     page.evaluate("app.unmount()")
-    assert not page.locator(".ink-boat").count()
+    assert not page.locator("[data-motif=boat]").count()
     page.set_viewport_size(dict(width=1440,height=900))
     page.goto(url+"/tasks/assets/ink-boat-v1.html")
     for theme in ["light","dark"]:

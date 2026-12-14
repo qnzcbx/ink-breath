@@ -17,12 +17,12 @@ CANVAS = """const get=HTMLCanvasElement.prototype.getContext;
           return t==='webgl2'?null:get.call(this,t,...args)
         }"""
 PROBE = """async () => {
-  const {InkEngine}=await import('/src/main.ts');
-  const hit=InkEngine.prototype.hitScenery;
+  const {VerseBridge}=await import(performance.getEntriesByType('resource').find(r=>r.name.includes('/src/core/scenery/VerseBridge.ts')).name);
+  const hit=VerseBridge.prototype.pointer;
   window.hits=[];
-  InkEngine.prototype.hitScenery=function(...args){
+  VerseBridge.prototype.pointer=function(...args){
     const result=hit.apply(this,args);
-    hits.push([performance.now(),...args.slice(0,2),result]);
+    if(['down','move'].includes(args[0]))hits.push([performance.now(),...args.slice(1,3),result]);
     return result;
   };
   const canvas=document.querySelectorAll('.ink-breath-layer')[1];
@@ -55,6 +55,7 @@ PROBE = """async () => {
 def record(page):
     page.evaluate(PROBE)
     page.locator('button[data-phrase]').nth(3).evaluate('b=>b.click()')
+    page.wait_for_selector('[data-motif=fish] canvas',state='attached')
     page.evaluate('document.fonts.ready')
     frame = 0
     def run(count, point=None):
@@ -118,6 +119,7 @@ def mobile(browser):
     page.goto(URL+'/examples/vanilla/',wait_until='networkidle')
     page.evaluate(PROBE)
     page.locator('button[data-phrase]').nth(3).evaluate('b=>b.click()')
+    page.wait_for_selector('[data-motif=fish] canvas',state='attached')
     page.evaluate('document.fonts.ready')
     page.evaluate('__tick(1,4000)')
     page.screenshot(path=OUT/'phone.png', animations='disabled', scale='css')
@@ -143,20 +145,20 @@ def lifecycle(browser):
     page.add_init_script(INIT)
     page.goto(URL+'/scripts/harness.html',wait_until='networkidle')
     result = page.evaluate("""async () => {
-      const {createFish}=await import('/src/core/motifs/Fish.ts');
+
       const host=document.createElement('div');
       document.body.style.margin='0';
       host.style.cssText='position:relative;width:1440px;height:900px';
       document.body.append(host);
       const a=new Engine({container:host,renderer:'canvas',autoInk:false});
-      const ref=document.createElement('canvas');
-      ref.width=1440;ref.height=900;
-      const c=ref.getContext('2d',{willReadFrequently:true});
-      const actual=a.env.motifCtx;
-      const calm=createFish(a.env);
+      const clone=host.cloneNode(false);document.body.append(clone)
+      const calm=new Engine({container:clone,renderer:'canvas',interactive:false,autoInk:false})
+      const set=async id=>{
+        a.setMotif(id);calm.setMotif(id)
+        await Promise.all([a.verse.ready,calm.verse.ready])
+      }
       const diff=()=>{
-        c.clearRect(0,0,1440,900);
-        calm(c,a.stats.time/1000);
+        const actual=a.verse.source.getContext('2d'),c=calm.verse.source.getContext('2d')
         const pixels=ctx=>ctx.getImageData(0,380,1440,520).data;
         const A=pixels(actual),B=pixels(c);
         let n=0,right=0;
@@ -167,7 +169,7 @@ def lifecycle(browser):
       };
       const test=(ok,label)=>{if(!ok)throw Error(label)};
       const pointer=(type,x,y)=>host.dispatchEvent(new PointerEvent(type,{clientX:x,clientY:y,pointerType:'touch'}));
-      a.setMotif('fish');
+      await set('fish');
       __tick(1,4000);
       pointer('pointermove',800,510);
       __tick(1,420);
@@ -191,40 +193,41 @@ def lifecycle(browser):
       pointer('pointerup',620,740);
       __tick(1,430);
       test(diff().n>300,'sparse swipe skipped the fish');
-      a.setMotif('lotus-fish');
+      await set('lotus-fish');
       __tick(1,60);
       test(!diff().n,'impulse leaked into pond');
       // Hit a visible part of the largest pond fish.
       const x=Math.round(720+(449-836)*1440/1672),y=Math.round(900+(680-941)*1440/1672);
-      pointer('pointerdown',x+14,y+12);
+      // Pond pose now starts at scene time zero. Target the body behind the snout.
+      pointer('pointerdown',x-64,y-20);
       __tick(1,435);
       const pond=diff();
       test(pond.n>50,'pond did not respond '+JSON.stringify(pond));
       pointer('pointercancel',x,y);
-      a.setMotif('fish');
+      await set('fish');
       __tick(1,26700);
       let arcs=0;
-      const arc=actual.arc.bind(actual);
-      actual.arc=(...args)=>{if(args[3]===-2.95)arcs++;return arc(...args)};
+      const proto=CanvasRenderingContext2D.prototype,arc=proto.arc;
+      proto.arc=function(...args){if(this.canvas===a.verse.source&&args[3]===-2.95)arcs++;return arc.apply(this,args)};
       __tick(1,60);
       test(arcs===3,'bubble count');
-      const snapshot=a.env.ctxMotif.toDataURL();
+      const snapshot=a.verse.source.toDataURL();
       a.pause();
       __tick(10,1000);
-      test(snapshot===a.env.ctxMotif.toDataURL()&&arcs===3,'paused');
+      test(snapshot===a.verse.source.toDataURL()&&arcs===3,'paused');
       a.resume();
       __tick(1,60);
       test(arcs===6,'resume skipped release');
-      a.setMotif('lotus-fish');
+      await set('lotus-fish');
       __tick(1,26700);
       test(arcs===6,'pond bubbles');
-      a.setMotif('fish');
+      await set('fish');
       __tick(1,26700);
       test(arcs===9,'scene restart');
       a.clear();
       __tick(1,80);
-      test(!a.stats.motif&&!a.drawFish.hit(740,560,a.stats.time/1000),'clear');
-      a.destroy();
+      test(!a.stats.motif&&!a.verse.pointer('down',740,560),'clear');
+      a.destroy();calm.destroy();
       test(!__raf(),'raf after destroy');
       return {contact,pond};
     }""")

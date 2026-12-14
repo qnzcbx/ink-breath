@@ -31,12 +31,13 @@ with sync_playwright() as p:
           const drop=ink.dropInk.bind(ink);
           ink.dropInk=(...args)=>{drops++;drop(...args)};
           window.pixels=()=>{
-            const c=document.querySelector('.ink-bamboo canvas') || ink.env.ctxMotif;
+            const c=document.querySelector('.ink-bamboo canvas') || ink.verse.source;
             return new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);
           };
           window.intact=()=>pixels().every((p,i)=>p===original[i]);
           ink.setText('山有清风');
         }""", renderer)
+        page.evaluate('ink.verse.ready')
         tick(page, 12)
         tap = page.touchscreen.tap if mobile else page.mouse.click
         x, y = (102, 642) if mobile else (155, 433)
@@ -63,7 +64,7 @@ with sync_playwright() as p:
             assert mist.count() == 0 and page.evaluate('intact()')
         tap(x, y)
         assert mist.count() == 1
-        page.evaluate("ink.setMotif('bamboo');ink.setText('')")
+        page.evaluate("ink.setMotif('bamboo');ink.setText('');ink.verse.ready")
         assert mist.count() == 0
         page.wait_for_selector('.ink-bamboo[data-ready=true]', state='attached')
         tick(page, 3)

@@ -218,7 +218,6 @@ h1 {
   box-shadow:
     0 16px 48px rgba(55, 53, 46, 0.085),
     0 0 0 4px rgba(114, 110, 98, 0.045);
-  transform: translateY(-2px);
 }
 body[data-theme="dark"] .searchbox {
   box-shadow:
@@ -761,111 +760,50 @@ body[data-theme="dark"] .submit {
     content: none;
   }
 }
-#stage:has(.ink-lotus-rain) {
-  container: lotus-stage / size;
+/* 首页控件只跟随舞台尺寸，切景和异步加载都不改变占位。 */
+#stage {
+  container: compact-stage / size;
 }
-#stage:has(.ink-lotus-rain) .hero {
-  row-gap: clamp(4px, 1.5cqh, 14px);
+.hero {
+  top: 37%;
+  width: min(710px, 39%);
+  row-gap: 10px;
 }
-#stage:has(.ink-lotus-rain) .examples {
-  margin-top: 12px;
-}
+.hero .examples { margin-top: 12px; }
 #stage:has(.ink-lotus-rain) .example {
   color: var(--ink);
   opacity: .82;
 }
-@container lotus-stage (min-width: 851px) {
-  #stage:has(.ink-lotus-rain) .hero {
-    top: 34%;
-    width: min(820px, 49%);
-  }
-  #stage:has(.ink-lotus-rain) .examples {
-    font-size: clamp(11px, 1.75cqw, 14px);
-  }
-}
-@container lotus-stage (max-width: 850px) {
-  #stage:has(.ink-lotus-rain) .hero {
-    top: 41%;
-  }
-}
-#stage:has(.ink-plum) {
-  container: plum-stage / size;
-}
-@container plum-stage (min-width: 701px) {
-  #stage:has(.ink-plum) .hero {
-    width: min(710px, 52%);
-  }
-}
-@container plum-stage (max-width: 700px) or (max-height: 670px) {
-  #stage:has(.ink-plum) .hero {
-    top: 38%;
-  }
-}
-/* 右侧保留一列书法的宽度。横排时，各意象共用同一块首页内容区。 */
-#stage:has([data-layout="wide"]) .hero {
-  max-width: 58%;
-}
-#stage:has([data-layout="wide"] .ink-horse) .hero {
-  top: 38%;
-  width: min(710px, 39%);
-  row-gap: 10px;
-}
-#stage:has([data-layout="wide"] .ink-horse) {
-  container: horse-stage / size;
-}
-#stage:has(.ink-horse) .bottom-meta {
+#stage:has(.ink-horse, [data-shrimp]) .bottom-meta {
   color: var(--ink);
   text-shadow: 0 0 4px var(--paper);
 }
-@container horse-stage (max-width: 1490px) {
+@container compact-stage (min-width: 851px) and (max-width: 1490px) {
   .brand-en { font-size: 8px; letter-spacing: .14em; }
 }
-@container horse-stage (max-width: 1190px) {
+@container compact-stage (min-width: 851px) and (max-width: 1190px) {
   .brand-en { display: none; }
   .brand { gap: 8px; }
   .hero h1 { font-size: 8cqw; }
 }
-#stage:has([data-layout="wide"] .ink-horse) .examples {
-  margin-top: 12px;
-}
-#stage:has([data-layout="stacked"] .ink-horse) .hero {
-  top: 37%;
-}
-#stage:has([data-layout="wide"][data-fish]) .hero {
-  top: 36%;
-}
-#stage:has([data-layout="wide"]:is([data-lotus-fish], [data-shrimp])) .hero {
-  top: 36%;
-  width: min(775px, 49%);
-  row-gap: 10px;
-}
-#stage:has([data-layout="wide"]:is([data-lotus-fish], [data-shrimp])) .examples {
-  margin-top: 12px;
-}
-#stage:has([data-shrimp]) .bottom-meta {
-  color: var(--ink);
-  text-shadow: 0 0 4px var(--paper);
+@container compact-stage (max-width: 850px) or (max-height: 500px) or ((max-width: 1024px) and (orientation: portrait)) {
+  .hero {
+    width: min(710px, calc(100% - 38px));
+    top: 41%;
+    row-gap: clamp(4px, 1.5cqh, 14px);
+  }
 }
 @container compact-stage (orientation: landscape) {
   #stage:has([data-layout="stacked"][data-shrimp]) .bottom-meta {
     margin-left: 10cqw;
   }
 }
-#stage:has([data-layout="stacked"]) {
-  container: compact-stage / size;
-}
-#stage:has([data-layout="stacked"]) .hero {
-  width: min(710px, calc(100% - 38px));
-  top: 41%;
-  row-gap: clamp(4px, 1.5cqh, 14px);
-}
-#stage:has([data-layout="stacked"]) .examples {
-  margin-top: 12px;
-}
 @container compact-stage (max-height: 620px) {
-  #stage:has([data-layout="stacked"]) .hero {
+  .hero {
+    top: 39%;
     row-gap: 4px;
   }
+  .hero .examples { row-gap: 0; margin-top: 4px; }
   .header { top: 17px; }
   .bottom { bottom: 15px; }
 }
@@ -878,7 +816,7 @@ body[data-theme="dark"] .submit {
   .hero .searchbox { width: min(100%, 500px); height: 11cqh; min-height: 34px; border-radius: 10px; }
   #phrase { height: 100%; line-height: 1.3; }
   .submit { width: 32px; height: calc(100% - 6px); }
-  #stage:has([data-layout="stacked"]) .examples {
+  .hero .examples {
     margin-top: 0;
     gap: 0 6px;
     font-size: 10px;
@@ -897,8 +835,4 @@ body[data-theme="dark"] .submit {
 @container (min-width: 691px) {
   .hero .examples { column-gap: 7px; row-gap: 3px; }
   .hero .example + .example::before { margin-right: 6px; }
-}
-@container compact-stage (max-height: 620px) {
-  #stage:has(.ink-boat) .examples { row-gap: 0; margin-top: 4px; }
-  #stage:has(.ink-boat) .hero { top: 39%; }
 }

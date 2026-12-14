@@ -64,7 +64,7 @@ function createGlyph(phrase: string){
   const compact = !!env.state.motifKind && (stacked(env.W, env.H) || (env.state.motifKind === '舟' && env.W <= 1024));
   const band = compact && env.state.textLayout !== 'top' ? titleBand(env.W, env.H) : undefined;
   const isVertical=env.state.vertical&&env.W>850&&!compact&&!hasLatin;env.glyphDirection=isVertical?1:0;
-  const pond = !!(env.pondScene?.lotusRain || env.pondScene?.lotusFish);
+  const pond = !!(env.verse.lotusArt || env.verse.lotusFish);
   const horse = ['马', '舟'].includes(env.state.motifKind);
   const mountain = env.state.motifKind === '山';
   const top = env.state.textLayout === 'top' || compact || ((pond || horse || mountain) && !isVertical);

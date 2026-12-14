@@ -1,6 +1,6 @@
 {
   "name": "ink-breath",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "files": [
@@ -40,11 +40,14 @@
     "test:vue": "python scripts/verify-vue.py"
   },
   "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.2",
-    "@vitejs/plugin-vue": "^6.0.0",
     "vue": "^3.5.0",
     "vue-tsc": "^3.1.0"
   },
-  "packageManager": "pnpm@10.11.0"
+  "packageManager": "pnpm@10.11.0",
+  "dependencies": {
+    "ink-verse": "0.1.1"
+  }
 }

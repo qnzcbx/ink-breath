@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 from browser_helpers import INIT, tick
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'screenshots/plum'
+OUT = ROOT / 'test-results/plum'
 OUT.mkdir(parents=True, exist_ok=True)
 BASE = os.getenv('INK_TEST_URL', 'http://127.0.0.1:5194')
 errors = []
@@ -60,23 +60,31 @@ with sync_playwright() as p:
         ink.setText('梅枝映雪');
         return ink;
       };
+      // Observe the source passed into each instance's plum canvas, without cache internals.
+      const draw=CanvasRenderingContext2D.prototype.drawImage
+      window.art=new WeakMap()
+      CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
+        if(this.canvas.matches('.ink-plum'))art.set(this.canvas,source)
+        return draw.call(this,source,...args)
+      }
+      window.paperOf=e=>art.get(e.verse.layers.base)
       window.a=make(); window.b=make();
-      if(a.plum.job!==b.plum.job) throw Error('重复绘制');
+      window.initial=a.verse.ready;
       b.setTheme('dark'); b.destroy();
       window.c=make();
-      window.initial=a.plum;
+
     }""")
-    page.wait_for_function("a.plum.art && c.plum.art")
-    assert page.evaluate('a.plum.art===c.plum.art && a.plum!==c.plum')
+    page.wait_for_function("paperOf(a) && paperOf(c)")
+    assert page.evaluate('paperOf(a)===paperOf(c) && a.verse.layers.base!==c.verse.layers.base')
     page.evaluate("""() => {
       c.destroy(); a.setText('梅林'); a.pause();
-      if(initial!==a.plum) throw Error('重新创建梅景');
-      const layer=document.querySelector('.ink-plum');
-      window.pixels=()=>new Uint32Array(layer.getContext('2d')
-          .getImageData(0,0,layer.width,layer.height).data.buffer);
+      if(initial!==a.verse.ready) throw Error('重新创建梅景');
+      const layer=()=>a.verse.layers.base;
+      window.pixels=()=>new Uint32Array(layer().getContext('2d')
+          .getImageData(0,0,layer().width,layer().height).data.buffer);
       window.original=pixels();
       window.unchanged=()=>pixels().every((v,i)=>v===original[i]);
-      window.paper=a.plum.art;
+      window.paper=paperOf(a);
       window.born=a.env.state.motifCreateTime;
       a.resume();a.dropInk(.21,.68);
     }""")
@@ -86,10 +94,11 @@ with sync_playwright() as p:
     assert page.evaluate('unchanged() && a.stats.motif==="梅"')
     page.evaluate("a.setTheme('dark');a.setTheme('light');a.setTheme('dark')")
     page.wait_for_selector(ready, state='attached')
-    assert page.evaluate("!unchanged() && a.plum.art!==paper")
+    assert page.evaluate("!unchanged() && paperOf(a)!==paper")
     page.evaluate("a.setTheme('light');a.setMotif('plum');a.setText('')")
-    assert page.evaluate("unchanged() && a.plum.art===paper && a.env.state.motifCreateTime===born")
-    assert page.evaluate("""() => {
+    page.wait_for_selector(ready,state='attached')
+    assert page.evaluate("unchanged() && paperOf(a)===paper && a.env.state.motifCreateTime===born")
+    assert page.evaluate("""async () => {
       a.setText('鱼戏莲叶');
       if(a.stats.motif!=='梅'||a.stats.lotus)return false;
       a.setMotif('auto');
@@ -98,9 +107,9 @@ with sync_playwright() as p:
         a.setText(text);
         if(a.stats.motif!==expected)return false;
       }
-      a.configure({motif:false}); if(a.plum)return false;
-      a.configure({motif:true}); if(a.plum.art!==paper)return false;
-      a.clear(); if(a.plum||a.stats.motif)return false;
+      a.configure({motif:false}); if(a.verse.id!=="none")return false;
+      a.configure({motif:true});await a.verse.ready; if(paperOf(a)!==paper)return false;
+      a.clear(); if(a.verse.id!=="none"||a.stats.motif)return false;
       a.setMotif('plum');a.destroy();
       return !document.querySelector('canvas');
     }""")

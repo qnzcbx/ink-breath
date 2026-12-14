@@ -20,20 +20,20 @@ with sync_playwright() as p:
           const host = document.createElement('div');
           host.style.cssText = 'width:1368px;height:900px'; document.body.append(host);
           const e = new Engine({container:host,renderer:backend,quality:'medium',textLayout:'top'});
-          e.setMotif('lotus-fish'); __tick(20);
+          e.setMotif('lotus-fish'); await e.verse.ready; __tick(20);
           let opacity=0, r=e.renderer;
           if(backend==='webgl') {
             const use=r.use.bind(r); r.use=(p,target,u)=>{if(u.uMotifOpacity!==undefined)opacity=u.uMotifOpacity;return use(p,target,u)};
           } else {
             const draw=r.ctx.drawImage.bind(r.ctx);
-            r.ctx.drawImage=(...a)=>{if(a[0]===e.env.ctxMotif)opacity=r.ctx.globalAlpha;return draw(...a)};
+            r.ctx.drawImage=(...a)=>{if(a[0]===e.verse.source)opacity=r.ctx.globalAlpha;return draw(...a)};
           }
           __tick(); const beforeOpacity=opacity;
-          e.pause();const pond=e.env.pondScene,art=pond.lotusFish,start=e.env.state.motifCreateTime;
-          let resets=0;const original=pond.setPhrase.bind(pond);
-          pond.setPhrase=text=>{resets++;original(text)};pond.rings.push({marker:true});
+          e.pause();const pond=e.verse,art=pond.layers.front,start=e.env.state.motifCreateTime;
+          const request=pond.ready;
+          pond.pointer('move',1000,700,12,14);
           for(const text of ['邓','邓紫','邓紫棋','荷叶听雨',''])e.setText(text);
-          if(resets || !pond.rings.some(r=>r.marker) || art!==pond.lotusFish || start!==e.env.state.motifCreateTime)throw Error('fixed motif reset');
+          if(request!==pond.ready || art!==pond.layers.front || start!==e.env.state.motifCreateTime)throw Error('fixed motif reset');
           e.resume();__tick();if(opacity!==beforeOpacity)throw Error('motif opacity restarted');e.pause();
           e.setMotif('auto');e.setText('竹影');if(e.stats.motif!=='竹')throw Error('auto bamboo');
           e.setText('荷叶');if(!e.stats.lotus)throw Error('auto lotus');
@@ -71,15 +71,14 @@ with sync_playwright() as p:
           }
           // 快进跨过旧的 28–50 秒衰减区间，同时读取合成层、独立画布和荷叶实际绘制浓度。
           const background = {};
-          const drawPond=pond.g.drawImage.bind(pond.g);
-          let leafAlpha=0;
-          pond.g.drawImage=(image,...args)=>{
-            if(image===(pond.lotusFish?.leaf.canvas))leafAlpha=pond.g.globalAlpha;
-            return drawPond(image,...args);
-          };
+          let leafAlpha=0,paints=0;
           e.resume();
           for(const name of ['mountain','bamboo','plum','horse','fish','shrimp','lotus','lotus-rain','lotus-fish']){
-            e.setMotif(name);
+            e.setMotif(name);await pond.ready;
+            if(name==='lotus-fish'){
+              const g=pond.layers.front.getContext('2d'),draw=g.drawImage.bind(g);
+              g.drawImage=(...args)=>{paints++;leafAlpha=g.globalAlpha;return draw(...args)}
+            }
             const layer=host.querySelector('.ink-bamboo,.ink-plum,.ink-horse,.ink-lotus-rain');
             if(layer){
               for(let i=0;i<1500 && layer.dataset.ready!=='true';i++)
@@ -92,9 +91,9 @@ with sync_playwright() as p:
             leafAlpha=0;
             for(const seconds of [4,39,60,3600]){
               opacity=0;
-              if(!pond.settled)leafAlpha=0;
+              const count=paints;
               __tick(1,(seconds-last)*1000);last=seconds;
-              if(name==='lotus-fish' && !pond.settled)throw Error('idle lotus repainted');
+              if(name==='lotus-fish' && (seconds===4?paints===0:paints!==count))throw Error('idle lotus repainted');
               const sample=[];
               if(art)sample.push(+getComputedStyle(art).opacity);
               if(['mountain','fish','shrimp','lotus-fish'].includes(name))sample.push(opacity);
@@ -107,20 +106,21 @@ with sync_playwright() as p:
             background[name]=values;
           }
           // 同一时间切换主题，验证字形只在暗色莲池保留较高的静置浓度。
-          const lightArt=pond.lotusFish;
+          const pixels=()=>pond.layers.front.toDataURL();
+          const lightArt=pixels();
           e.setTheme('dark');
-          const darkArt=pond.lotusFish;
+
           e.setText('鱼戏莲叶');
           __tick(1,4200);
-          if(!darkArt || darkArt===lightArt || e.env.state.opacity!==1)throw Error('night pond reveal');
+          const darkArt=pixels();if(!darkArt || darkArt===lightArt || e.env.state.opacity!==1)throw Error('night pond reveal');
           __tick(1,51000);
           const resting=e.env.state.opacity;
           if(resting<.7 || resting>=1)throw Error('night pond lettering');
           for(let i=0;i<2;i++){
             e.setTheme('light');__tick();
-            if(pond.lotusFish!==lightArt || e.env.state.opacity!==.38)throw Error('day pond restore');
+            if(pixels()!==lightArt || e.env.state.opacity!==.38)throw Error('day pond restore');
             e.setTheme('dark');__tick();
-            if(pond.lotusFish!==darkArt || e.env.state.opacity!==resting)throw Error('night pond restore');
+            if(pixels()!==darkArt || e.env.state.opacity!==resting)throw Error('night pond restore');
           }
           e.setMotif('fish');__tick(1,55000);
           if(e.env.state.opacity!==.38)throw Error('night pond opacity leaked to fish');

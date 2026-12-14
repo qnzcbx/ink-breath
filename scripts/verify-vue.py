@@ -66,7 +66,10 @@ with sync_playwright() as p:
         assert page.evaluate("original===consumer.instances.get('main')")
         assert stats(page)['phrase']=='山有清风' and stats(page)['motif']=='山'
         assert page.evaluate("document.querySelector('.ink-scene').dataset.theme")=='dark'
-        assert page.evaluate("document.querySelectorAll('.ink-breath-layer')[2].style.filter")=='invert(0.9) grayscale(1)'
+        update(page,motif='rain')
+        page.wait_for_selector('[data-motif=rain] canvas',state='attached')
+        assert page.evaluate("document.querySelector('[data-motif=rain] canvas').style.filter")=='invert(0.9) grayscale(1)'
+        update(page,motif='auto')
         assert page.evaluate('__gpu()')==gpu and page.evaluate('__observers()')==1
         assert page.evaluate('__listeners()')==initial_listeners
         tick(page,12);assert '字在水中' in page.locator('[data-testid=status]').inner_text()
@@ -116,6 +119,7 @@ with sync_playwright() as p:
         # 第二实例来自同一个安装包；销毁主实例后仍保持自身时钟及场景。
         toggle(page,'secondary',True);tick(page,2)
         assert page.evaluate('__raf()')==2 and page.evaluate('__observers()')==2
+        page.wait_for_selector('.ink-bamboo[data-view=home]',state='attached')
         assert page.locator('.ink-bamboo[data-view=home]').count()==1
         assert page.locator('.ink-bamboo[data-view=close]').count()==1
         secondary_before=page.evaluate("consumer.instances.get('secondary').stats")

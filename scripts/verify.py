@@ -71,45 +71,45 @@ with sync_playwright() as p:
         assert page.evaluate('second.querySelector("span").getBoundingClientRect().top===contentTop')
         assert page.evaluate('__raf()')==2
         for text,motif in [('山有清风','山'),('疏竹曳影','竹'),('鱼游浅底','鱼'),('群虾戏水','虾'),('骏马踏风','马'),('荷叶听雨','荷'),('鱼戏莲叶','鱼')]:
-            page.evaluate('(s)=>a.setText(s)',text);tick(page,12)
+            page.evaluate('(s)=>a.setText(s)',text);page.evaluate('a.verse.ready');tick(page,12)
             stats=page.evaluate('a.stats'); assert stats['motif']==motif and stats['progress']==1
         assert page.evaluate('a.stats.lotus') and not page.evaluate('a.stats.rain')
         # 重复文字重播、显式覆盖、空字符串。
         page.evaluate("a.setText('鱼游浅底');a.setText('鱼游浅底')");assert page.evaluate('a.stats.progress')==0
         page.evaluate("a.setMotif('bamboo')"); assert page.evaluate('a.stats.motif')=='竹'
         page.evaluate("a.setMotif('none')");assert page.evaluate('a.stats.motif')==''
-        page.evaluate("a.setMotif('lotus-fish');a.setText('')");tick(page,12)
+        page.evaluate("a.setMotif('lotus-fish');a.setText('')");page.evaluate('a.verse.ready');tick(page,12)
         assert page.evaluate('a.stats.lotus') and page.evaluate('a.env.state.opacity')==1
         page.evaluate('a.clear()');tick(page,2)
         assert page.evaluate('a.stats.motif')=='' and not page.evaluate('a.stats.lotus')
         page.evaluate("a.setText('重现')");assert page.evaluate('a.stats.lotus')
-        page.evaluate("a.setMotif('auto');a.setText('荷叶听雨')");tick(page,12)
+        page.evaluate("a.setMotif('auto');a.setText('荷叶听雨')");page.evaluate('a.verse.ready');tick(page,12)
         page.wait_for_selector('.ink-lotus-rain[data-ready=true]',state='attached')
         assert page.evaluate('a.stats.rain && a.stats.lotus')
         tick(page,1)
-        page.evaluate("a.env.pondScene.hit(430,490,10,10)")
-        assert page.evaluate('a.env.pondScene.lotusRain.rings.length')>0
+        assert page.evaluate("a.verse.pointer('move',430,490,10,10)")
+        assert page.evaluate("()=>{const c=a.verse.layers.water,v=c.toDataURL();__tick();return c.toDataURL()!==v}")
         page.evaluate("a.setTheme('dark')")
-        assert page.evaluate("!a.env.pondCanvas.style.filter")
-        page.evaluate("a.setTheme('light');a.setText('细雨')");tick(page,12)
-        assert page.evaluate('a.env.pondScene.rings.length')>0
+        assert page.evaluate("!a.verse.layers.water?.style.filter && !a.verse.layers.front?.style.filter")
+        page.evaluate("a.setTheme('light');a.setText('细雨')");page.evaluate('a.verse.ready');tick(page,12)
+        assert page.evaluate("()=>{const c=a.verse.layers.rgba,v=c.toDataURL();__tick();return c.toDataURL()!==v}")
         # 原画法的字形擦除、荷叶弹性和指针投墨确实进入画布。
-        page.evaluate("a.setText('山有清风')");tick(page,12)
+        page.evaluate("a.setText('山有清风')");page.evaluate('a.verse.ready');tick(page,12)
         def alpha():return page.evaluate("a.env.glyphCtx.getImageData(0,0,a.env.ctxGlyph.width,a.env.ctxGlyph.height).data.reduce((n,v,i)=>n+(i%4===3?v:0),0)")
         before=alpha()
         r=page.evaluate('a.env.glyphRect');box=page.locator('body > div').first.bounding_box()
         for i in range(9):
             page.mouse.move(box['x']+3+r['x']+r['w']*i/8,box['y']+3+r['y']+r['h']/2,steps=5)
         assert alpha()<before
-        page.evaluate("a.setText('鱼戏莲叶')");tick(page,12)
+        page.evaluate("a.setText('鱼戏莲叶')");page.evaluate('a.verse.ready');tick(page,12)
         page.mouse.move(box['x']+3+768*.72-20,box['y']+3+560*.82)
         page.mouse.move(box['x']+3+768*.72+20,box['y']+3+560*.82,steps=4)
-        assert page.evaluate('a.env.pondScene.curl.vel')!=0
+        assert page.evaluate("()=>{const c=a.verse.layers.front,v=c.toDataURL();__tick();return v!==c.toDataURL()}")
         page.mouse.click(box['x']+100,box['y']+100)
         page.evaluate("a.dropInk(.2,.3);a.setTheme('dark')")
-        assert page.evaluate("!a.env.pondCanvas.style.filter")
-        page.evaluate("a.setText('雨')")
-        assert page.evaluate("a.stats.rain && !a.stats.lotus && a.env.pondCanvas.style.filter.includes('invert')")
+        assert page.evaluate("!a.verse.layers.water?.style.filter && !a.verse.layers.front?.style.filter")
+        page.evaluate("a.setText('雨');a.verse.ready")
+        assert page.evaluate("a.stats.rain && !a.stats.lotus && a.verse.layers.rgba.style.filter.includes('invert')")
         page.evaluate("host.style.width='500px';host.style.height='380px'")
         page.wait_for_function('a.stats.dimensions[0]===500',polling=50)
         assert page.evaluate('b.stats.dimensions')==[400,320]
@@ -146,7 +146,7 @@ with sync_playwright() as p:
     page,errors=page_for(browser,'canvas',400,800);page.goto(BASE+'/examples/vanilla/');page.wait_for_load_state('networkidle')
     page.locator('#phrase').dispatch_event('compositionstart')
     page.locator('#phrase').fill('鱼游浅底');page.wait_for_timeout(500)
-    page.locator('#phrase').dispatch_event('compositionend');page.locator('#phrase').press('Enter');tick(page,12)
+    page.locator('#phrase').dispatch_event('compositionend');page.locator('#phrase').press('Enter');page.wait_for_selector('[data-motif=fish] canvas',state='attached');tick(page,12)
     page.locator('#settingsBtn').evaluate("el=>el.click()");page.locator('#size').select_option('small');page.wait_for_timeout(100)
     page.locator('#quality').select_option('low');page.locator('#renderer').select_option('canvas')
     tick(page,12)

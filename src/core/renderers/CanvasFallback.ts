@@ -34,7 +34,7 @@ class InkFallback{
   let c=this.ctx,w=this.wctx;this.frameNo++;
   if(this.frameNo%2===0){w.save();w.setTransform(1,0,0,1,0,0);w.globalCompositeOperation='destination-out';w.fillStyle='rgba(0,0,0,.032)';w.fillRect(0,0,this.wash.width,this.wash.height);w.restore()}
   // 每一个墨粒沿缓慢变化的卷曲速度场行进，留下极细的水痕。
-  const t=now*.001;env.animateMotif(now);
+  const t=now*.001;
   for(let i=0;i<this.particles.length;i++){
    let p=this.particles[i];let ox=p.x,oy=p.y;
    let angle=Math.sin(p.y*.013+Math.cos(p.x*.005+t*.13)*2.2+t*.10)+Math.cos(p.x*.010-p.y*.006-t*.12);
@@ -48,12 +48,12 @@ class InkFallback{
    if(i%19===0&&this.frameNo%4===0){w.save();w.globalAlpha=.022*fade;let radius=13+p.size*11;w.drawImage(this.sprite,p.x-radius,p.y-radius,radius*2,radius*2);w.restore()}
   }
   if(this.frameNo%15===0)this.particles=this.particles.filter((p: any)=>p.age<p.life&&p.x>-90&&p.y>-90&&p.x<env.W+90&&p.y<env.H+90);
-  const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
-  c.save();c.fillStyle=env.state.dark?'#171c1d':'#f8f6f0';c.fillRect(0,0,env.W,env.H);c.globalAlpha=(env.state.dark?.75:.92)*(env.pondScene?.lotusFish || env.state.motifKind==='虾' ? .35 : env.state.motifKind === '山' ? .23 : overlay ? .5 : 1);c.filter=env.state.dark?'invert(1) blur(1.2px)':'blur(1.2px)';c.drawImage(this.wash,0,0,env.W,env.H);c.filter='none';c.restore();
+  const overlay = !!env.verse.lotusArt || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
+  c.save();c.fillStyle=env.state.dark?'#171c1d':'#f8f6f0';c.fillRect(0,0,env.W,env.H);c.globalAlpha=(env.state.dark?.75:.92)*(env.verse.lotusFish || env.state.motifKind==='虾' ? .35 : env.state.motifKind === '山' ? .23 : overlay ? .5 : 1);c.filter=env.state.dark?'invert(1) blur(1.2px)':'blur(1.2px)';c.drawImage(this.wash,0,0,env.W,env.H);c.filter='none';c.restore();
   if(env.state.auto&&env.state.motifKind!=='舟'&&now-this.last>4300){this.addCloud(Math.random()>.5?.16+Math.random()*.17:.76+Math.random()*.13,.20+Math.random()*.56,.63);this.last=now}
-  if(env.state.phrase||env.explicitMotif){let d=(now-env.state.createTime)/1000;env.state.progress=smooth(clamp(d/3.2,0,1));env.state.opacity=glyphOpacity(d, env.state.dark && !!env.pondScene?.lotusFish);if(d>2.8)env.setStatus('字在水中，墨在风里');
-   if (!overlay) {
-     c.save();c.globalAlpha=motifOpacity((now-env.state.motifCreateTime)/1000)*.90;c.filter=env.state.dark && env.state.motifKind!=='鱼' && env.state.motifKind!=='虾'?'grayscale(1) invert(1)':'none';c.drawImage(env.ctxMotif,0,0,env.W,env.H);c.restore();
+  if(env.state.phrase||env.explicitMotif){let d=(now-env.state.createTime)/1000;env.state.progress=smooth(clamp(d/3.2,0,1));env.state.opacity=glyphOpacity(d, env.state.dark && !!env.verse.lotusFish);if(d>2.8)env.setStatus('字在水中，墨在风里');
+   if (env.verse.source) {
+     c.save();c.globalAlpha=(env.verse.reduced?1:motifOpacity((now-env.state.motifCreateTime)/1000))*.90;c.filter=env.state.dark && env.state.motifKind!=='鱼' && env.state.motifKind!=='虾'?'grayscale(1) invert(1)':'none';c.drawImage(env.verse.source,0,0,env.W,env.H);c.restore();
    }
    c.save();c.globalAlpha=env.state.opacity*.84;c.filter=env.state.dark?'brightness(0) invert(.88)':'brightness(0)';
    c.beginPath();if(env.glyphDirection>0.5)c.rect(0,0,env.W,env.H*env.state.progress+.1);else c.rect(0,0,env.W*env.state.progress+.1,env.H);c.clip();c.drawImage(env.ctxGlyph,0,0,env.W,env.H);c.restore();

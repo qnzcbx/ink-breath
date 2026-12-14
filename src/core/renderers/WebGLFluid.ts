@@ -1,7 +1,7 @@
 import type { InkRuntime } from "../types";
 // 实例依赖由 env 注入。
 import { clamp, glyphOpacity, smooth, motifOpacity } from "../math";
-export function createFluid(env: InkRuntime) {
+export function createFluid(env: InkRuntime): import("../types").InkRenderer {
 class InkFluid{
  [key: string]: any;
  declare gl: any;
@@ -14,6 +14,7 @@ class InkFluid{
  declare resources: any[];
  declare vao: any;
  declare glyphTex: any;
+ private uploaded=-1;
  declare motifTex: any;
  declare sw: number;
  declare sh: number;
@@ -93,7 +94,7 @@ class InkFluid{
    for(let key of ['velocity','dye','pressure','curl','divergence'])this.destroy(this[key]);
    this.sw=sw;this.sh=sh;this.dw=dw;this.dh=dh;this.simTex=[1/sw,1/sh];this.dyeTex=[1/dw,1/dh];
    this.velocity=this.makeDouble(sw,sh);this.pressure=this.makeDouble(sw,sh);this.curl=this.makeFBO(sw,sh);this.divergence=this.makeFBO(sw,sh);this.dye=this.makeDouble(dw,dh);
-   this.clear();this.upload(this.glyphTex,env.ctxGlyph);this.upload(this.motifTex,env.ctxMotif);env.dirtyGlyph=env.dirtyMotif=false;
+   this.clear();this.upload(this.glyphTex,env.ctxGlyph);env.dirtyGlyph=false;this.uploaded=-1;
    if(env.state.motifKind!=='舟'){this.addCloud(.18,.66,1.0);this.addCloud(.80,.29,.80);this.addCloud(.11,.26,.56);}this.last=performance.now();
  }
  clear(){let gl=this.gl;gl.clearColor(0,0,0,0);for(let key of ['velocity','dye','pressure','curl','divergence']){let o=this[key];if(!o)continue;for(let f of o.read?[o.read,o.write]:[o]){gl.bindFramebuffer(gl.FRAMEBUFFER,f.fbo);gl.viewport(0,0,f.w,f.h);gl.clear(gl.COLOR_BUFFER_BIT)}}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
@@ -107,7 +108,7 @@ class InkFluid{
     this.splat('velocity',x1,y1,[(Math.random()-.5)*(.12+env.state.flow*.12),(.015+Math.random()*.1)*((i%2)?1:-1),0,0],size*2.5)
   }}
  disturbance(x: number,y: number,dx: number,dy: number,drag: any){let vx=clamp(dx/env.W*22,-1.7,1.7),vy=clamp(-dy/env.H*22,-1.7,1.7);let strength=clamp(Math.sqrt(dx*dx+dy*dy)/45,.04,.8);this.splat('velocity',x,y,[vx,vy,0,0],drag?.0037:.0021);this.splat('dye',x,y,[Math.min(.95,strength*.78),0,0,0],drag?.0037:.0020,true)}
- step(dt: number,time: number){env.animateMotif(time);if(env.dirtyGlyph){this.upload(this.glyphTex,env.ctxGlyph);env.dirtyGlyph=false}if(env.dirtyMotif){this.upload(this.motifTex,env.ctxMotif);env.dirtyMotif=false}
+ step(dt: number,time: number){if(env.dirtyGlyph){this.upload(this.glyphTex,env.ctxGlyph);env.dirtyGlyph=false}if(env.verse.source&&this.uploaded!==env.verse.version){this.upload(this.motifTex,env.verse.source);this.uploaded=env.verse.version}
   let P=this.programs;
   this.use(P.curl,this.curl,{uVelocity:this.tex(this.velocity.read,0),uTexel:this.simTex});
   this.use(P.vorticity,this.velocity.write,{uVelocity:this.tex(this.velocity.read,0),uCurl:this.tex(this.curl,1),uTexel:this.simTex,uDt:dt,uForce:clamp(env.state.flow*17,1.0,17)});this.velocity.swap();
@@ -117,10 +118,10 @@ class InkFluid{
   this.use(P.advection,this.velocity.write,{uSource:this.tex(this.velocity.read,0),uVelocity:this.tex(this.velocity.read,1),uDt:dt,uDissipation:Math.exp(-dt*.32),uDiffusion:0,uTexel:this.simTex});this.velocity.swap();
   this.use(P.advection,this.dye.write,{uSource:this.tex(this.dye.read,0),uVelocity:this.tex(this.velocity.read,1),uDt:dt,uDissipation:Math.exp(-dt*(.085+(.50-env.state.density)*.09)),uDiffusion:clamp(dt*.10,.001,.017),uTexel:this.dyeTex});this.dye.swap();
   let age=(time-env.state.createTime)/1000;
-  if(env.state.phrase||env.explicitMotif){env.state.progress=clamp(age/3.2,0,1);env.state.progress=smooth(env.state.progress);env.state.opacity=glyphOpacity(age, env.state.dark && !!env.pondScene?.lotusFish);if(age>2.8)env.setStatus('字在水中，墨在风里')}
-  const overlay = !!env.pondScene?.lotusRain || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
+  if(env.state.phrase||env.explicitMotif){env.state.progress=clamp(age/3.2,0,1);env.state.progress=smooth(env.state.progress);env.state.opacity=glyphOpacity(age, env.state.dark && !!env.verse.lotusFish);if(age>2.8)env.setStatus('字在水中，墨在风里')}
+  const overlay = !!env.verse.lotusArt || env.state.motifKind === '竹' || env.state.motifKind === '梅' || env.state.motifKind === '马';
   const painted = env.state.motifKind === '鱼' || env.state.motifKind === '虾';
-  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uPainted:+painted,uWash:env.state.motifKind === '山' ? (env.state.dark ? .14 : .18) : overlay ? .22 : env.pondScene?.lotusFish ? .25 : painted && !env.pondScene?.hasLotus ? .32 : 1,uMotifOpacity:env.state.motif && !overlay ? motifOpacity((time-env.state.motifCreateTime)/1000)*.94 : 0});
+  this.use(P.display,null,{uDye:this.tex(this.dye.read,0),uGlyph:this.tex(this.glyphTex,1),uMotif:this.tex(this.motifTex,2),uResolution:[env.W,env.H],uTime:time/1000,uDark:+env.state.dark,uReveal:env.state.progress,uGlyphOpacity:env.state.opacity,uGlyphDirection:env.glyphDirection,uPainted:+painted,uWash:env.state.motifKind === '山' ? (env.state.dark ? .14 : .18) : overlay ? .22 : env.verse.lotusFish ? .25 : painted && !env.verse.lotus ? .32 : 1,uMotifOpacity:env.verse.source ? (env.verse.reduced?1:motifOpacity((time-env.state.motifCreateTime)/1000))*.94 : 0});
   if(env.state.auto&&env.state.motifKind!=='舟'&&time>this.nextBlob){let onLeft=Math.random()>.5,x=onLeft?.07+Math.random()*.29:.69+Math.random()*.26,y=.18+Math.random()*.61;this.addCloud(x,y,.55+Math.random()*.35);this.nextBlob=time+3600+Math.random()*2700}
  }
  dispose(){let gl=this.gl;if(!gl)return;

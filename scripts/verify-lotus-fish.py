@@ -29,14 +29,15 @@ with sync_playwright() as p:
         page.on('request', lambda r: errors.append(r.url) if r.url.startswith(('http:', 'https:')) else None)
         page.goto(HTML)
         page.wait_for_selector('.ink-breath-root[data-lotus-fish]', state='attached')
+        page.wait_for_selector('[data-motif=lotus-fish] canvas',state='attached')
         page.evaluate('document.fonts.ready')
         assert page.locator('#phrase').input_value() == '鱼戏莲叶'
         assert page.evaluate("!!document.querySelector('.ink-breath-layer').getContext('webgl2')") == (backend=='webgl')
         page.evaluate('__tick(1,4200)')
         # 荷层静止时无需重画。触碰卷叶后应出现水纹，回弹结束后恢复底稿。
         page.evaluate("""() => {
-          const pond=document.querySelector('.ink-breath-root canvas:last-child');
-          window.leafPixels=()=>pond.toDataURL();
+          const pond=document.querySelector('[data-motif=lotus-fish] canvas:last-child');
+          window.leafPixels=()=>document.querySelector('[data-motif=lotus-fish] canvas:last-child').toDataURL();
           window.still=leafPixels();
           window.paints=0;
           const ctx=pond.getContext('2d'), draw=ctx.drawImage.bind(ctx);

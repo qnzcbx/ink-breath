@@ -45,23 +45,13 @@ export interface InkRenderer {
   disturbance(x: number, y: number, dx: number, dy: number, drag?: boolean): void;
 }
 
-export interface PondScene {
-  lotusRain?: import('./motifs/LotusRain').LotusRainScene;
-  lotusFish?: import('./motifs/PondComposition').LotusFishArt;
-  active: boolean; hasLotus: boolean; hasRain: boolean; hasFish: boolean;
-  destroy(): void;
-  rings: unknown[]; falling: unknown[];
-  resize(): void; frame(now: number): void; setPhrase(phrase: string): void;
-  hit(x: number, y: number, dx?: number, dy?: number): void;
-}
 export interface InkRuntime {
-  W: number; H: number; dpr: number; state: EngineState;
-  ctxGlyph: HTMLCanvasElement; ctxMotif: HTMLCanvasElement;
-  glyphCtx: CanvasRenderingContext2D; motifCtx: CanvasRenderingContext2D;
-  inkCanvas: HTMLCanvasElement; fallbackCanvas: HTMLCanvasElement; pondCanvas: HTMLCanvasElement;
-  dirtyGlyph: boolean; dirtyMotif: boolean; glyphDirection: number;
-  glyphRect: { x: number; y: number; w: number; h: number } | null;
-  motifRect: { x: number; y: number; w: number; h: number } | null;
-  pondScene: PondScene | null; qualityScale: number; explicitMotif: boolean;
-  animateMotif(now: number): void; setStatus(text: string): void;
+  W:number; H:number; dpr:number; state:EngineState;
+  ctxGlyph:HTMLCanvasElement; glyphCtx:CanvasRenderingContext2D;
+  inkCanvas:HTMLCanvasElement; fallbackCanvas:HTMLCanvasElement;
+  dirtyGlyph:boolean; glyphDirection:number;
+  glyphRect:{ x:number; y:number; w:number; h:number } | null;
+  verse:import('./scenery/VerseBridge').VerseBridge;
+  qualityScale:number; explicitMotif:boolean;
+  setStatus(text:string):void;
 }

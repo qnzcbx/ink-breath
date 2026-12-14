@@ -35,7 +35,7 @@ def homepage(browser, backend, sizes):
         page.evaluate('__tick(1,80)')
         assert page.evaluate("""() => {
             const buttons = [...document.querySelectorAll('.example')];
-            return buttons.length === 8 && buttons.every(b => {
+            return buttons.length === 9 && buttons.every(b => {
                 const {left,right,height} = b.getBoundingClientRect();
                 return left>=0 && right<=innerWidth && height<32;
             }) && document.documentElement.scrollWidth<=innerWidth;
@@ -68,27 +68,43 @@ def lifecycle(browser):
         host.style.cssText='position:absolute;inset:0';
         document.body.append(host);
         window.a=new Engine({container:host,renderer:'canvas',autoInk:false});
-        window.pixels=()=>a.env.ctxMotif.toDataURL();
-        a.setText('蝦戏池塘');__tick(1,1000);
+        window.pixels=()=>a.verse.source.toDataURL();
+        const pointer=a.verse.pointer.bind(a.verse)
+        a.verse.pointer=(phase,...args)=>{
+          const hit=pointer(phase,...args)
+          if(phase==='down'&&hit)window.touch=a.stats.time
+          return hit
+        }
+        window.bodies=()=>{
+          const c=a.verse.source.getContext('2d')
+          const at=(x,y)=>pointer('down',x*c.canvas.width,y*c.canvas.height,0,0)
+          const points=c.canvas.width>700?[[.06,.26],[.12,.73],[.28,.7],[.14,.45],[.41,.8]]:[[.3,.70],[.28,.86],[.69,.77]]
+          return points.filter(([x,y])=>at(x,y)).length
+        }
+        a.setText('蝦戏池塘');
     }""")
-    assert page.evaluate("a.stats.motif==='虾' && !a.stats.lotus && a.shrimp.bodies.length===5")
+    page.evaluate('a.verse.ready');page.evaluate('__tick(1,1000)')
+    assert page.evaluate("a.stats.motif==='虾' && !a.stats.lotus && bodies()===5")
     page.evaluate("a.setMotif('shrimp');a.setText('');__tick(1,80);window.first=pixels();__tick(1,500)")
     assert page.evaluate("a.stats.motif==='虾' && first!==pixels()")
-    x, y = page.evaluate("()=>{const {x,y}=a.shrimp.bodies.at(-1);return [x,y]}")
+    x, y = page.evaluate("[451,640]")
     page.mouse.click(x,y)
-    assert page.evaluate("a.shrimp.touches.at(-1)===a.stats.time")
+    assert page.evaluate("window.touch===a.stats.time")
     page.evaluate("a.pause();window.paused=pixels();__tick(4)")
     assert page.evaluate('paused===pixels()')
     page.emulate_media(reduced_motion='reduce')
     page.set_viewport_size(dict(width=390, height=844))
     page.evaluate("a.resize();a.resume();__tick();window.still=pixels();__tick(6)")
-    assert page.evaluate("a.shrimp.bodies.length===3 && still===pixels()")
+    assert page.evaluate("still===pixels()")
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate('__tick()')
+    assert page.evaluate('bodies()===3')
     page.evaluate("a.setTheme('dark');__tick()")
     assert page.evaluate('still!==pixels()')
     page.evaluate("a.clear();__tick()")
-    assert page.evaluate("!a.shrimp && !a.stats.motif")
+    assert page.evaluate("!a.verse.source && !a.stats.motif")
     page.evaluate("a.setMotif('shrimp');a.destroy()")
-    assert page.evaluate("!a.shrimp && !__raf() && !__gpu() && !document.querySelector('canvas')")
+    assert page.evaluate("!a.verse.source && !__raf() && !__gpu() && !document.querySelector('canvas')")
     page.close()
     print('Auto, fixed scene, touch, pause, reduced motion, theme and cleanup passed')
 

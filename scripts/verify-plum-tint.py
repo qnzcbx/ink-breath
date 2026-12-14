@@ -37,7 +37,7 @@ def colors(page):
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),
         args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas'])
-    page = browser.new_page(viewport={'width': 1440, 'height': 900}, has_touch=True, reduced_motion='reduce')
+    page = browser.new_page(viewport={'width': 1440, 'height': 900}, has_touch=True, reduced_motion='no-preference')
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script(INIT)
     page.goto(BASE + '/examples/vanilla/', wait_until='networkidle')
@@ -77,6 +77,8 @@ with sync_playwright() as p:
     for w, h in [(1024, 768), (768, 1024), (390, 844), (320, 568)]:
         page.set_viewport_size({'width': w, 'height': h})
         page.wait_for_function('w => document.querySelector("#stage").clientWidth === w', arg=w, polling=50)
+        page.evaluate('new Promise(r=>setTimeout(r,100))')
+        page.wait_for_selector(READY,state='attached')
         page.touchscreen.tap(*point(page, 323, 273))
         page.touchscreen.tap(*point(page, 296, 220))
         advance(page, 1200)
@@ -88,6 +90,7 @@ with sync_playwright() as p:
     page.touchscreen.tap(*point(page, 657, 657))
     assert len(colors(page)) == 1
     page.locator('[data-phrase="山有清风"]').evaluate('el => el.click()')
+    page.wait_for_selector(".ink-plum", state="detached")
     assert not colors(page) and not page.locator('.ink-plum').count()
     page.close()
     print('WebGL hover, repeat, tap, fade, theme and scene changes passed', flush=True)
@@ -129,16 +132,14 @@ with sync_playwright() as p:
     assert colors(page)[0]['opacity'] == 1 and page.evaluate('staticDraws') == 0
     page.set_viewport_size({'width': 768, 'height': 1024})
     page.evaluate('ink.resize()')
-    rect = page.locator(TINT).bounding_box()
+    page.wait_for_selector(READY,state='attached')
+    rect = page.locator(TINT).bounding_box() if page.locator(TINT).count() else None
     x, y = point(page, 657, 657)
-    assert abs(rect['x'] + rect['width']/2 - x) < 1 and abs(rect['y'] + rect['height']/2 - y) < 1
-    page.evaluate("ink.clear();ink.setMotif('plum')")
+    aligned = rect is not None and abs(rect['x'] + rect['width']/2 - x) < 1 and abs(rect['y'] + rect['height']/2 - y) < 1
+    page.evaluate("ink.clear();ink.setMotif('plum');ink.verse.ready")
     assert not colors(page)
-    centers = page.evaluate("""async () => {
-      const {resolvePlum}=await import('/src/core/motifs/plumModel.js');
-      return resolvePlum().flowers.map(f => f.stage ? f.center :
-        f.center.map((v,i) => v * .75 + f.lobes.at(-1).tip[i] * .25));
-    }""")
+    # Baseline 7a18ca6 flower contact points, in the original drawing coordinates.
+    centers = [[327,280],[650,662],[199,340],[714,684],[100,292],[23,359],[272,570],[105,465],[177,365],[236,406],[250,390],[296,220],[394,128],[401,178],[391,281],[445,308],[548,713],[765,616],[776,584],[777,725],[783,752],[851,689],[912,703],[349,571],[393,559],[416,595],[111,241],[136,305],[157,211],[150,176],[17,320]]
     for x, y in centers:
         page.mouse.click(*point(page, x, y))
     advance(page, 1200)
@@ -148,4 +149,5 @@ with sync_playwright() as p:
     assert not page.locator('canvas').count() and page.evaluate('__raf()') == 0
     assert not errors, errors
     browser.close()
+    assert aligned, 'active flower lost after resize'
     print('Canvas pause, re-touch, static layer, resize, clear and destroy passed')

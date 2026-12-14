@@ -62,46 +62,48 @@ with sync_playwright() as p:
       b.setText('水光潋滟');
       if(start!==b.env.state.motifCreateTime || !art.isConnected)return false;
       b.setTheme('dark');b.setTheme('light');b.setTheme('dark');
-      return !b.env.pondCanvas.style.filter;
+      return !b.verse.layers.water.style.filter;
     }""")
     page.wait_for_selector(READY, state='attached')
-    assert page.evaluate("""() => {
-      b.setText('荷叶');b.setMotif('auto');
-      const art=document.querySelector('.ink-lotus-rain'), pond=b.env.pondScene;
-      let now=b.stats.time;
-      const advance=ms=>pond.frame(now+=ms);
-      const pixels=()=>b.env.pondCanvas.toDataURL();
-      pond.g.clearRect(0,0,b.env.W,b.env.H);
-      const empty=pixels();
+    assert page.evaluate("""async () => {
+      b.pause()
+      const pond=b.verse
+      b.setText('荷叶'); b.setMotif('auto');await pond.ready
+      const art=pond.layers.base
+      let now=b.stats.time
+      const advance=ms=>pond.frame(now+=ms)
+      const pixels=()=>pond.layers.water.toDataURL()
+      const empty=pixels()
       for(const text of ['荷叶','荷花','莲花','荷塘']){
-        b.setText(text);advance(4200);
-        if(!b.stats.lotus || b.stats.rain || !art.isConnected || pixels()!==empty) return false;
+        b.setText(text);advance(4200)
+        if(!b.stats.lotus||b.stats.rain||!art.isConnected||pixels()!==empty)return false
       }
-      b.setMotif('lotus');b.setText('雨');advance(4200);
-      const {x,y,scale}=pond.lotusRain.rect;
-      pond.hit(x+1400*scale,y+755*scale);advance(100);
-      if(pixels()===empty)return false;
-      advance(2100);
-      if(pixels()!==empty)return false;
-      b.setMotif('lotus-rain');advance(4200);
-      if(!art.isConnected || pixels()===empty)return false;
-      b.setMotif('rain');advance(4200);
-      if(art.isConnected || b.stats.lotus || !b.stats.rain || !b.env.pondCanvas.style.filter)return false;
-      b.setMotif('lotus-fish');
-      if(!pond.lotusFish || b.stats.rain)return false;
-      b.setMotif('auto');b.setText('鱼荷雨');advance(4200);
-      if(!pond.lotusFish || b.stats.rain || pond.falling.length)return false;
+      b.setMotif('lotus');b.setText('雨');advance(4200)
+      let hit=false
+      for(let y=359;y>150&&!hit;y-=5)hit=pond.pointer('move',510,y,15,15)
+      advance(100)
+      if(!hit||pixels()===empty)return false
+      advance(2100)
+      if(pixels()!==empty)return false
+      b.setMotif('lotus-rain');await pond.ready;advance(4200)
+      if(!pond.layers.base.isConnected||pixels()===empty)return false
+      b.setMotif('rain');await pond.ready;advance(4200)
+      if(art.isConnected||b.stats.lotus||!b.stats.rain||!pond.layers.rgba.style.filter)return false
+      b.setMotif('lotus-fish');await pond.ready
+      if(!pond.lotusFish||b.stats.rain)return false
+      b.setMotif('auto');b.setText('鱼荷雨');advance(4200)
+      if(!pond.lotusFish||b.stats.rain||pond.layers.water)return false
       for(const [text,kind] of [['山荷','山'],['荷山','山'],['竹荷','竹'],['山荷雨','山'],['鱼雨','鱼']]){
-        b.setText(text);advance(4200);
-        if(b.stats.phrase!==text || b.stats.motif!==kind || pond.active || pond.lotusFish ||
-           pond.lotusRain || document.querySelector('.ink-lotus-rain') || pixels()!==empty)return false;
+        b.setText(text);await pond.ready;advance(4200)
+        if(b.stats.phrase!==text||b.stats.motif!==kind||pond.lotus||pond.rain||
+           pond.layers.water||document.querySelector('.ink-lotus-rain'))return false
       }
-      b.setText('鱼戏莲叶');
-      if(b.stats.motif!=='鱼'||!b.env.pondScene.lotusFish||b.env.pondCanvas.style.filter)return false;
-      b.setText('荷叶听雨');b.configure({motif:false});
-      if(document.querySelector('.ink-lotus-rain'))return false;
-      b.configure({motif:true});b.clear();b.destroy();
-      return !document.querySelector('canvas');
+      b.setText('鱼戏莲叶');await pond.ready
+      if(b.stats.motif!=='鱼'||!pond.lotusFish||pond.layers.front.style.filter)return false
+      b.setText('荷叶听雨');b.configure({motif:false});await pond.ready
+      if(document.querySelector('.ink-lotus-rain'))return false
+      b.configure({motif:true});b.clear();b.destroy()
+      return !document.querySelector('canvas')
     }""")
     page.close()
 
@@ -139,6 +141,7 @@ with sync_playwright() as p:
             tick(page, 5)
             assert page.evaluate('rain()===before')
         page.evaluate('document.querySelector("#clearBtn").click()')
+        page.wait_for_selector('.ink-lotus-rain',state='detached')
         assert not page.locator('.ink-lotus-rain').count()
         assert page.evaluate('__raf()') == 1
         page.close()
